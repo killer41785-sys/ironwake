@@ -81,6 +81,11 @@ def(37, 'central', 'Central computer', D, 3000, 30, 140, 300, 'Needed to lock on
 def(38, 'bank', 'Processor bank', D, 1200, 20, 80, 120, 'Adds 10 computing power when joined to a central computer.');
 const STORE = 3000, TANK = 3000, BURN = 100 / 60, CARRY = 60; // kg in an ammo storage, kg in a fuel tank, kg one engine burns a second at full power, kg a storage hands to the guns a second
 const SENS = { 31: { n: 'Lookouts', rng: 1800, err: .018 }, 32: { n: 'Search radar', rng: 4500, err: .012 }, 33: { n: 'Tracking radar', rng: 3000, err: .005 }, 34: { n: 'Thermal sight', rng: 2200, err: .012 }, 35: { n: 'Sonar', rng: 1400, err: .035 } };
+/* Fire control: what the guns and computers do by themselves. Saved with the ship.
+   far 1 = shoot even when the shell can't get there. share 0 = all guns on the lock, 1 = each gun its best target, 2 = main guns on the lock, light guns their own.
+   auto = lock on by itself: 0 no, 1 nearest, 2 biggest, 3 most damaged. from = only within this many hundred metres (0 = any). wait 1 = computer guns hold fire until locked. trig 1 = locked guns fire by themselves. */
+const FC = { far: 1, share: 0, auto: 0, from: 0, wait: 0, trig: 0 }, FCMAX = { far: 1, share: 2, auto: 3, from: 60, wait: 1, trig: 1 };
+const fcOf = f => { const o = {}; for (const k in FC) o[k] = clamp(Math.round(f && isFinite(f[k]) ? +f[k] : FC[k]), 0, FCMAX[k]); return o; }, fcId = f => Object.values(fcOf(f)).join();
 const EYES = { rng: 1600, err: .022 }; // every bridge has a pair of eyes: enough to see a ship, never enough to lock on
 const RING = { 1: { rate: 50, cap: 18e3 }, 2: { rate: 30, cap: 75e3 }, 3: { rate: 15, cap: 330e3 } };
 const SHELLS = [
@@ -435,7 +440,7 @@ const WAVES = [[118, .52, .35, .3], [71, .3, -.55, 1.7], [37, .15, 1.1, 4.1], [1
 let nextId = 1;
 class Ship {
   constructor(world, design, o = {}) {
-    this.world = world; this.id = nextId++; this.name = design.name; this.team = o.team || 0; this.isPlayer = !!o.player;
+    this.world = world; this.id = nextId++; this.name = design.name; this.team = o.team || 0; this.isPlayer = !!o.player; this.fc = fcOf(design.fc || (o.player ? null : { ...FC, far: 0 })); this.locks = new Map(); this.free = 1; /* 0 = the player let go, so no automatic lock */
     this.b = design.blocks.map(b => ({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r || 0, c: b.c || 0, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb, hp: T[b.t].hp, alive: true }));
     this.grid = makeGrid(this.b); this.turrets = findTurrets(this.b, this.grid);
     const air = findAir(this.b, this.grid); this.comp = air.comp; this.comps = air.comps; this.links = [];
@@ -478,7 +483,7 @@ class Ship {
     for (const c of this.comps) for (const p of c.cells) cells.push(p[0] - mp.c[0], p[1] - mp.c[1], p[2] - mp.c[2], 1);
     this.nearMap = null; this.warm = false; this.cells = new Float32Array(cells); this.pan = new Float32Array(pan); this.radius = Math.sqrt(rad) + 1;
     const keep = new Map(this.guns.map(g => [g.bi, g]));
-    for (const g of guns) { const o = keep.get(g.bi); if (o) { Object.assign(g, { pitch: o.pitch, yaw: o.yaw, temp: o.temp, cd: o.cd, kick: o.kick, gas: o.gas, spin: o.spin, hot: o.hot, anim: o.anim, state: o.state, tof: o.tof, k: o.k < g.seq.length ? o.k : 0 }); g.s = g.L[g.seq[g.k]].s; const full = g.s.rounds; g.max = o.max; g.left = Math.min(o.left, full); } else { g.pitch = .03; g.yaw = 0; g.temp = 20; g.cd = Math.random() * .3; g.kick = 0; g.gas = 0; g.spin = 0; g.hot = false; g.anim = 0; g.max = g.s.rounds; g.left = this.supply ? 0 : g.max; g.state = 'idle'; } }
+    for (const g of guns) { const o = keep.get(g.bi); if (o) { Object.assign(g, { pitch: o.pitch, yaw: o.yaw, temp: o.temp, cd: o.cd, kick: o.kick, gas: o.gas, spin: o.spin, hot: o.hot, anim: o.anim, state: o.state, tof: o.tof, tg: o.tg, bad: o.bad, k: o.k < g.seq.length ? o.k : 0 }); g.s = g.L[g.seq[g.k]].s; const full = g.s.rounds; g.max = o.max; g.left = Math.min(o.left, full); } else { g.pitch = .03; g.yaw = 0; g.temp = 20; g.cd = Math.random() * .3; g.kick = 0; g.gas = 0; g.spin = 0; g.hot = false; g.anim = 0; g.max = g.s.rounds; g.left = this.supply ? 0 : g.max; g.state = 'idle'; } }
     this.ammo = Math.min(this.ammo, this.stores * STORE); this.fuel = Math.min(this.fuel, this.tanks * TANK); this.guns = guns; this.turrets.forEach((t, i) => { t.alive = b[t.ring].alive; t.mass = 0; for (const m of t.members) if (b[m].alive) t.mass += b[m].m; t.guns = guns.filter(g => g.grp === i); t.mix = new Set(t.guns.flatMap(g => g.L.map(q => shellId(q.sh)))).size > 1; t.rate = turnRate(t, t.mass, t.guns[0]) * Math.PI / 180; });
     this.det = detectOf(b, this.grid, this.wl0, guns); this.mainCal = guns.length ? Math.max(...guns.map(g => g.s.cal)) : 0;
     let x0 = 99, x1 = -99, y0 = 99, y1 = -99, z0 = 99, z1 = -99; for (const k of b) if (k.alive && k.grp < 0) { x0 = Math.min(x0, k.x); x1 = Math.max(x1, k.x); y0 = Math.min(y0, k.y); y1 = Math.max(y1, k.y); z0 = Math.min(z0, k.z); z1 = Math.max(z1, k.z); } this.box = [x0 - .5, y0 - .5, z0 - .5, x1 + .5, y1 + .5, z1 + .5];
@@ -584,39 +589,62 @@ class Ship {
   /* ---------- detection and locking on ---------- */
   sees(s) { return s.team === this.team || this.con.has(s.id); }
   scan(dt) { // four times a second: who can we detect, with what, and how good is the fix
-    const W = this.world, eyes = this.bridges > 0; if (this.dead) { this.con.clear(); this.lock = null; return; }
+    const W = this.world, eyes = this.bridges > 0; if (this.dead) { this.con.clear(); this.lock = null; this.locks.clear(); return; }
     for (const s of W.ships) { if (s === this || s.team === this.team) continue; const old = this.con.get(s.id); if (s.dead || s.gone) { this.con.delete(s.id); continue; }
       const dist = Math.hypot(s.pos[0] - this.pos[0], s.pos[2] - this.pos[2]), size = clamp(Math.sqrt(s.radius / 25), .55, 1.45), fog = clamp(1 - .1 * W.sea, .6, 1), by = [], errs = [];
       for (const k in this.det.types) { const q = this.det.types[k], t = +k; let r = typeRange(t, q); if (t === 31 || t === 32) r *= fog * size; else if (t === 33) r *= size; else if (t === 34) r *= size * (s.pow.W > 0 ? .75 + .4 * Math.abs(s.thr) : .5) * (s.guns.some(g => g.temp > 200) ? 1.2 : 1); else r *= .6 + Math.hypot(s.vel[0], s.vel[2]) * .07; if (dist <= r) { by.push(t); errs.push(typeErr(t, q.n)); } }
       const near = eyes && dist < EYES.rng * fog * size; if (!by.length && !near) { if (old && (old.lost += dt) > 2) this.con.delete(s.id); continue; }
       const err = by.length ? joinErr(errs) * this.det.mul : EYES.err * 1.5; this.con.set(s.id, { s, by, err, dist, lost: 0 }); }
     const L = this.lock; if (L) { const c = this.con.get(L.s.id); if (!c || !this.det.power) { this.lock = null; W.events.push({ k: 'unlock', ship: this, s: L.s, why: !this.det.power ? 'central computer lost' : L.s.dead ? 'target lost' : 'contact lost' }); } else { L.blind = !c.by.length; L.err = c.err; L.by = c.by; } }
+    this.pickTargets();
+  }
+  pickTargets() { // the fire control settings: lock on by itself, and share out targets
+    const F = this.fc, far = F.from ? F.from * 100 : 1e9, on = this.det.power > 0, cand = on ? [...this.con.values()].filter(c => c.by.length && c.dist <= far) : [];
+    if (F.auto && this.free && !this.lock && cand.length) { const v = c => F.auto === 1 ? c.dist : F.auto === 2 ? -c.s.nAlive : c.s.nAlive / c.s.n0; this.lockOn(cand.reduce((a, b) => v(b) < v(a) ? b : a).s); }
+    if (!F.share || !on) { this.locks.clear(); for (const g of this.guns) g.tg = null; return; }
+    for (const [id, L] of this.locks) { const c = this.con.get(id); if (!c || c.dist > far && L !== this.lock) { this.locks.delete(id); continue; } L.blind = !c.by.length; L.err = c.err; L.by = c.by; }
+    for (const c of cand) if (!this.locks.has(c.s.id)) this.locks.set(c.s.id, this.lock && this.lock.s === c.s ? this.lock : this.newLock(c)); if (this.lock) this.locks.set(this.lock.s.id, this.lock);
+    const T0 = this.world.time, L = [...this.locks.values()].filter(q => q.p >= 1 && !q.s.dead); // a turret turns as one, so its guns share a target
+    const units = this.turrets.map(t => t.guns).concat(this.guns.filter(g => g.grp < 0).map(g => [g])); for (const G of units) { const g = G[0]; if (!g) continue; if (F.share === 2 && g.s.cal >= this.mainCal * .75) { for (const q of G) q.tg = null; continue; }
+      if (g.state === 'masked' || g.state === 'arc') g.bad = { id: g.tg, t: T0 + 6 }; let best = null, bs = 0; for (const q of L) { let s = this.chance(g, q); if (g.bad && g.bad.id === q.s.id && g.bad.t > T0) s *= .02; if (q.s.id === g.tg) s *= 1.35; if (s > bs) { bs = s; best = q; } } for (const q of G) q.tg = best ? best.s.id : null; }
+  }
+  bore(g, l, el) { // the gun's bore if it pointed along l, for a look at what is in the way
+    let x = g.x, z = g.z; const w = Math.atan2(l[0], l[2]), c = Math.cos(el), loc = [Math.sin(w) * c, Math.sin(el), Math.cos(w) * c], L = g.p.n + .55; if (g.grp >= 0) { const t = this.turrets[g.grp], d = DIRS[g.dir], y = t.yaw; t.yaw = w - Math.atan2(d[0], d[2]); [x, z] = this.turn(g.grp, x, z); t.yaw = y; }
+    return { loc, lx: x + loc[0] * L, ly: g.y + loc[1] * L, lz: z + loc[2] * L };
+  }
+  chance(g, L) { // how good is this gun's shot at that ship? bigger = better, 0 = pointless
+    const e = L.s, dx = e.pos[0] - this.pos[0], dz = e.pos[2] - this.pos[2], R = Math.hypot(dx, dz), s = elevFor(g.s, R), l = this.dirL([dx / R, 0, dz / R]), d = DIRS[g.dir], a = Math.abs(wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2]) - (g.grp >= 0 ? this.turrets[g.grp].yaw : 0)));
+    if (g.grp < 0 && a > .2 || this.masked(g, this.bore(g, l, s ? s.e : .3))) return 0; const tof = s ? s.t : 30, off = R * L.err + g.s.spread * R / 1000 + Math.hypot(e.vel[0], e.vel[2]) * tof * .08 + 1; return Math.min(1, e.radius / off) / (1 + tof * .15) / (1 + (g.grp < 0 ? 0 : a * .5)) * (s ? 1 : .01);
   }
   canLock(s) { const c = this.con.get(s.id); return !this.det.power ? 'Locking on needs a central computer.' : !c ? 'That ship is not detected.' : !c.by.length ? 'Your sensors cannot find it. The crew can only see it.' : ''; }
-  lockOn(s) { const no = this.canLock(s); if (no) return no; const c = this.con.get(s.id); this.lock = { s, p: 0, err: c.err, by: c.by, n: [gauss(), gauss(), gauss()], aim: s.pos.slice(), vel: s.vel }; return ''; }
+  lockOn(s) { const no = this.canLock(s); if (no) return no; const c = this.con.get(s.id); this.lock = this.locks.get(s.id) || this.newLock(c); this.free = 1; return ''; }
+  newLock(c) { return { s: c.s, p: 0, err: c.err, by: c.by, n: [gauss(), gauss(), gauss()], aim: c.s.pos.slice(), vel: c.s.vel }; }
   track(dt) { // keep the lock's aim point on the target, off by as much as the fix is off
-    const L = this.lock; if (!L) return; if (!L.blind) { const was = L.p; L.p = Math.min(1, L.p + dt / this.det.lockTime); if (was < 1 && L.p >= 1) this.world.events.push({ k: 'locked', ship: this, s: L.s }); }
+    const A = new Set(this.locks.values()); if (this.lock) A.add(this.lock); const n = 1 + .35 * Math.max(0, A.size - 1); for (const L of A) this.track1(L, dt, n); }
+  track1(L, dt, n) { // more locks at once share the computer, so each takes longer
+    if (!L.blind) { const was = L.p; L.p = Math.min(1, L.p + dt / this.det.lockTime / n); if (was < 1 && L.p >= 1 && L === this.lock) this.world.events.push({ k: 'locked', ship: this, s: L.s }); }
     const e = L.s, d = Math.hypot(e.pos[0] - this.pos[0], e.pos[2] - this.pos[2]), j = d * L.err, a = dt / 2.5, b = Math.sqrt(2 * a); for (let i = 0; i < 3; i++) L.n[i] += gauss() * b - L.n[i] * a;
     L.aim = [e.pos[0] + L.n[0] * j, Math.max(.5, e.pos[1] + .5) + L.n[1] * j * .35, e.pos[2] + L.n[2] * j]; L.vel = e.vel;
   }
-  aimOf(g) { const L = this.lock; return L && L.p >= 1 && g.p.comp ? L : null; } // the lock, if this gun follows it
+  aimOf(g) { const L = g.tg && this.locks.get(g.tg) || this.lock; return L && L.p >= 1 && g.p.comp ? L : null; } // the lock, if this gun follows it
+  lob(g) { const t = rangeTable(g.s); let i = t.e.length - 1; while (i > 1 && t.e[i] > .55) i--; return { e: t.e[i], t: t.t[i] }; } // as far as it goes
   solve(g, from) { // where must this gun point to hit the aim point?
     const L = this.aimOf(g), a = L ? L.aim : this.ctrl.aim; if (!a) return null; const tv = (L ? L.vel : this.ctrl.aimVel) || [0, 0, 0], sv = this.vel; let tof = 0, s = null, dx = 0, dy = 0, dz = 0;
-    for (let i = 0; i < 3; i++) { dx = a[0] + (tv[0] - sv[0]) * tof - from[0]; dy = a[1] + tv[1] * 0 - from[1]; dz = a[2] + (tv[2] - sv[2]) * tof - from[2]; s = elevFor(g.s, Math.hypot(dx, dz)); if (!s) return null; tof = s.t; }
-    const h = Math.hypot(dx, dz), e = s.e + Math.atan2(dy, h), c = Math.cos(e); return { u: [dx / h * c, Math.sin(e), dz / h * c], tof, range: h };
+    for (let i = 0; i < 3; i++) { dx = a[0] + (tv[0] - sv[0]) * tof - from[0]; dy = a[1] + tv[1] * 0 - from[1]; dz = a[2] + (tv[2] - sv[2]) * tof - from[2]; s = elevFor(g.s, Math.hypot(dx, dz)); if (!s && !this.fc.far) return null; if (!s) { s = this.lob(g); s.short = true; } tof = s.t; }
+    const h = Math.hypot(dx, dz), e = s.short ? s.e : s.e + Math.atan2(dy, h), c = Math.cos(e); return { u: [dx / h * c, Math.sin(e), dz / h * c], tof, range: h, short: !!s.short };
   }
   gunnery(dt) {
     const k = this.ctrl, off = this.dead;
     for (const t of this.turrets) { if (!t.alive || off || !t.guns.length) continue; const g = t.guns[0], m = this.muzzle(g), s = this.solve(g, m.piv); if (s) { const l = this.dirL(s.u), d = DIRS[g.dir]; t.want = wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2])); } else if (!k.aim && !this.aimOf(g)) t.want = 0; const e = wrap(t.want - t.yaw); t.err = e; t.yaw = wrap(t.yaw + clamp(e, -t.rate * dt, t.rate * dt)); }
-    for (const g of this.guns) {
-      g.cd = Math.max(-dt, g.cd - dt); g.kick *= Math.exp(-dt * 1.3); if (g.gas) g.gas *= Math.pow(g.s.clear, dt / g.s.reload); if (g.s.rot) g.spin = clamp(g.spin + (k.fire && !off && g.left >= 1 && !g.hot ? dt / .8 : -dt / 2), 0, 1); g.anim = Math.max(0, g.anim - dt * 2.5); g.temp += (20 - g.temp) * g.s.coolK * dt; if (g.hot && g.temp < 380) g.hot = false;
+    for (const g of this.guns) { const lk = this.aimOf(g), hold = this.fc.wait && this.det.power && g.p.comp && !lk, fire = !hold && (k.fire || this.fc.trig && lk && !lk.blind && !lk.s.dead && !g.short);
+      g.cd = Math.max(-dt, g.cd - dt); g.kick *= Math.exp(-dt * 1.3); if (g.gas) g.gas *= Math.pow(g.s.clear, dt / g.s.reload); if (g.s.rot) g.spin = clamp(g.spin + (fire && !off && g.left >= 1 && !g.hot ? dt / .8 : -dt / 2), 0, 1); g.anim = Math.max(0, g.anim - dt * 2.5); g.temp += (20 - g.temp) * g.s.coolK * dt; if (g.hot && g.temp < 380) g.hot = false;
       if (off) { g.state = 'dead'; continue; }
-      const m = this.muzzle(g), s = this.solve(g, m.piv); let ok = false; if (!s) { g.state = k.aim || this.aimOf(g) ? 'range' : 'idle'; }
+      const m = this.muzzle(g), s = this.solve(g, m.piv); let ok = false; g.short = !!s && s.short; if (!s) { g.state = k.aim || this.aimOf(g) ? 'range' : 'idle'; }
       else { const l = this.dirL(s.u), wp = Math.asin(clamp(l[1], -1, 1)), cp = clamp(wp, -.12, .62); let ye; const el = .28 * g.s.aim * dt; g.pitch += clamp(cp - g.pitch, -el, el);
         if (g.grp >= 0) { const t = this.turrets[g.grp]; if (t.mix) { /* another shell needs another lead: each gun can swing a little by itself */ const d = DIRS[g.dir], w = wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2]) - t.yaw); g.yaw += clamp(clamp(w, -.06, .06) - g.yaw, -.3 * g.s.aim * dt, .3 * g.s.aim * dt); ye = Math.abs(w - g.yaw); } else { g.yaw = 0; ye = Math.abs(t.err || 0); } } else { const d = DIRS[g.dir], wy = wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2])), cy = clamp(wy, -.21, .21); g.yaw += clamp(cy - g.yaw, -.3 * g.s.aim * dt, .3 * g.s.aim * dt); ye = Math.abs(wy - g.yaw); }
         ok = ye < .009 && Math.abs(wp - g.pitch) < .006; g.state = ok ? 'ready' : (g.grp < 0 && ye > .03 && Math.abs(g.yaw) > .2 ? 'arc' : 'turning'); g.tof = s.tof; g.range = s.range; }
-      if (g.left < 1) g.state = 'empty'; else if (g.hot) g.state = 'hot'; else if (ok && k.fire && g.s.rot && g.spin < 1) g.state = 'spin'; else if (g.cd > 0 && ok && g.s.reload > .4) g.state = 'loading';
-      if (!k.fire || !ok || g.cd > 0 || g.s.rot && g.spin < 1 || g.hot || g.left < 1) continue; if (k.group === 1 && g.s.cal < this.mainCal * .75) continue; if (k.group === 2 && g.s.cal >= this.mainCal * .75) continue;
+      if (g.left < 1) g.state = 'empty'; else if (g.hot) g.state = 'hot'; else if (hold && ok) g.state = 'wait'; else if (ok && fire && g.s.rot && g.spin < 1) g.state = 'spin'; else if (g.cd > 0 && ok && g.s.reload > .4) g.state = 'loading';
+      if (!fire || !ok || g.cd > 0 || g.s.rot && g.spin < 1 || g.hot || g.left < 1) continue; if (k.group === 1 && g.s.cal < this.mainCal * .75) continue; if (k.group === 2 && g.s.cal >= this.mainCal * .75) continue;
       if (this.masked(g, m)) { g.state = 'masked'; g.cd = .2; continue; }
       this.shoot(g, m);
     }
@@ -781,12 +809,12 @@ function testShot(p, kind, range, tilt = 0) { // really fire one shell at a piec
 const enc = new TextEncoder(), dec = new TextDecoder();
 function putShell(a, sh, hi) { const c = typeof sh === 'object' && sh ? shellSpec(sh) : null; a.push((c ? 15 : sh || 0) | hi << 4); if (c) { const nm = enc.encode(c.name), v = Math.round(c.v * 10); a.push(c.b | c.f << 4, v & 255, v >> 8, Math.round(c.fill * 2), Math.round(c.he) | Math.round(c.inc) << 4, Math.round(c.emp), Math.round(c.len), c.x, c.n, nm.length, ...nm); } }
 function getShell(u, i) { const q = u[i++] || 0; if ((q & 15) !== 15) return { sh: clamp(q & 15, 0, 3), i }; const n = u[i + 9] || 0; return { sh: shellSpec({ b: u[i] & 15, f: u[i] >> 4, v: (u[i + 1] + u[i + 2] * 256) / 10, fill: u[i + 3] / 2, he: u[i + 4] & 15, inc: u[i + 4] >> 4, emp: u[i + 5], len: u[i + 6], x: u[i + 7], n: u[i + 8], name: dec.decode(u.subarray(i + 10, i + 10 + n)) }), i: i + 10 + n }; }
-function pack(d) { const nm = enc.encode((d.name || 'Ship').slice(0, 40)), a = [2, nm.length, ...nm]; for (const b of d.blocks) { a.push(b.t, b.x + OX, b.y, b.z + OZ, (b.r || 0) | (b.c || 0) << 4); if (b.t === 20) { const L = magOf(b), hi = b.nb && b.nb !== 6 ? b.nb : 0; a.push(Math.round(b.cal / 5), Math.round(b.ch * 100)); if (L.length < 2) putShell(a, L[0].sh, hi); else { a.push(14 | hi << 4, L.length); for (const q of L) { a.push(q.n); putShell(a, q.sh, 0); } } } } let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+function pack(d) { const nm = enc.encode((d.name || 'Ship').slice(0, 40)), a = [2, nm.length, ...nm]; if (d.fc && fcId(d.fc) !== fcId()) a.push(255, ...Object.values(fcOf(d.fc))); for (const b of d.blocks) { a.push(b.t, b.x + OX, b.y, b.z + OZ, (b.r || 0) | (b.c || 0) << 4); if (b.t === 20) { const L = magOf(b), hi = b.nb && b.nb !== 6 ? b.nb : 0; a.push(Math.round(b.cal / 5), Math.round(b.ch * 100)); if (L.length < 2) putShell(a, L[0].sh, hi); else { a.push(14 | hi << 4, L.length); for (const q of L) { a.push(q.n); putShell(a, q.sh, 0); } } } } let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
 function unpack(s) {
-  const u = Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0)); if (u[0] !== 2) throw Error('Not a ship code'); const n = u[1], name = dec.decode(u.subarray(2, 2 + n)).slice(0, 40), blocks = [], used = new Set(); let i = 2 + n;
+  const u = Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0)); if (u[0] !== 2) throw Error('Not a ship code'); const n = u[1], name = dec.decode(u.subarray(2, 2 + n)).slice(0, 40), blocks = [], used = new Set(); let i = 2 + n, fc = null; if (u[i] === 255) { fc = {}; Object.keys(FC).forEach((k, j) => { fc[k] = u[i + 1 + j]; }); fc = fcOf(fc); i += 1 + Object.keys(FC).length; }
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 10, 1000); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); const q = u[i + 2] || 0, nb = q >> 4; if (nb) b.nb = clamp(nb, 2, 8); i += 2; if ((q & 15) === 14) { const L = []; let n = u[i + 1] || 0; i += 2; if (n > MAGL) throw Error('This ship code is damaged'); while (n--) { const r = getShell(u, i + 1); L.push({ n: u[i], sh: r.sh }); i = r.i; } setMag(b, L); } else { const r = getShell(u, i); b.sh = r.sh; i = r.i; } } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
-  if (!blocks.length) throw Error('This ship code is empty'); return { name: name || 'Ship', blocks };
+  if (!blocks.length) throw Error('This ship code is empty'); return fc ? { name: name || 'Ship', blocks, fc } : { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.10', MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.11', FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -37,7 +37,7 @@ class Survival {
     if (room < 10) return { no: what === 'ammo' ? 'The ammo storage is full.' : 'The fuel tanks are full.' }; const cost = Math.min(Math.ceil(Math.min(room, tonnes * 1000) / 1000 * PRICE[what]), this.mats); if (cost < 1) return { no: 'You have no materials to turn into ' + word + '.' };
     const kg = Math.min(room, cost / PRICE[what] * 1000); this.mats -= cost; m[what] += kg; return { kg, cost };
   }
-  remove(s) { const W = this.W; s.gone = true; W.ships.splice(W.ships.indexOf(s), 1); for (const o of W.ships) { o.con.delete(s.id); if (o.lock && o.lock.s === s) o.lock = null; } }
+  remove(s) { const W = this.W; s.gone = true; W.ships.splice(W.ships.indexOf(s), 1); for (const o of W.ships) { o.con.delete(s.id); if (o.lock && o.lock.s === s) o.lock = null; o.locks.delete(s.id); } }
   worth(s) { let v = 0; for (const b of s.b) if (b.alive) v += valueOf(b) * clamp(b.hp / T[b.t].hp, 0, 1); return Math.round(v * SALVAGE); }
   breakUp(s) { // what is left of a beaten ship becomes floating materials
     const W = this.W, val = this.worth(s), left = []; s.b.forEach((b, i) => { if (b.alive) left.push(i); }); if (val > 0) { const n = clamp(Math.round(val / 220), 3, 16); let rest = val;
