@@ -289,6 +289,22 @@ function detectOf(blocks, grid, wl, guns) {
 const typeErr = (t, n) => SENS[t].err / Math.sqrt(Math.min(4, n)); // more of the same sensor helps, up to four
 const typeRange = (t, q) => SENS[t].rng * (t === 35 ? 1 : clamp(.75 + .035 * q.h, .75, 1.35)); // height helps everything but sonar
 const joinErr = L => 1 / Math.sqrt(L.reduce((a, e) => a + 1 / (e * e), 0));
+/* The faces of the hull that touch the sea, 7 numbers each: middle (from c), direction, size. */
+function hullFaces(b, grid, comp, c) {
+  const pan = [], open = (x, y, z) => { if (!inGrid(x, y, z)) return true; const q = cid(x, y, z), j = grid[q]; if (j >= 0 && b[j].grp < 0 && T[b[j].t].vol > .3) return false; return comp[q] <= 0; };
+  for (const k of b) { const t = T[k.t]; if (k.alive === false || k.grp >= 0 || !(t.vol > .3)) continue; const x = k.x - c[0], y = k.y - c[1], z = k.z - c[2], w = t.wedge ? WEDGES[k.r] : null; let slope = !w;
+    for (let d = 0; d < 6; d++) { const e = DIRS[d]; if (!open(k.x + e[0], k.y + e[1], k.z + e[2])) continue; if (w) { if (d === (w[0] + 2) % 4 && w[0] < 4 || (w[1] < 4 ? d === (w[1] + 2) % 4 : d === 9 - w[1])) { slope = true; continue; } if (d !== w[0] && d !== w[1]) continue; }
+      pan.push(x + e[0] * .5, y + e[1] * .5, z + e[2] * .5, e[0], e[1], e[2], 1); }
+    if (w && slope) { const a = DIRS[w[0]], c = DIRS[w[1]], s = -.70711; pan.push(x, y, z, (a[0] + c[0]) * s, (a[1] + c[1]) * s, (a[2] + c[2]) * s, 1.414); } }
+  return pan;
+}
+/* Top speed in still water, with the same drag as Ship.forces: the speed where the propellers only just beat the water. */
+function topSpeed(blocks, r) {
+  const c = r.com, P = hullFaces(blocks, r.grid, r.air.comp, c), a = clamp(r.trim || 0, -8, 8) / 57.3, sn = Math.sin(a), cs = Math.cos(a), wy = r.waterline - c[1], under = (y, z) => y * cs - z * sn < wy; // trim > 0: the bow (+z) sits deeper
+  const props = blocks.filter(b => b.t === 14 && b.alive !== false), each = props.length ? Math.min(2.5e6, r.power.W / props.length) : 0; let push = 0; for (const b of props) if (under(b.y - c[1], b.z - c[2])) push += DIRS[b.r & 3][2] * each * .65; if (push <= 0) return 0;
+  let quad = 0, lin = 0, wet = 0; for (let i = 0; i < P.length; i += 7) { const f = clamp(wy - (P[i + 1] * cs - P[i + 2] * sn) + .5, 0, 1); if (!f) continue; const n = P[i + 5], A = P[i + 6] * f, flat = 1 - n * n; wet += A; quad += A * .5 * RHO * (n > 0 ? .24 + .76 * flat : .08 + .3 * flat) * Math.abs(n * n * n); lin += A * (700 + 1500 * flat) * n * n; }
+  quad += .5 * RHO * .0032 * wet; let lo = 0, hi = 60; for (let i = 0; i < 40; i++) { const v = (lo + hi) / 2; quad * v * v + lin * v < push / Math.max(v, 5) ? lo = v : hi = v; } return lo;
+}
 /* Everything the shipyard shows about a design. */
 function report(blocks) {
   const grid = makeGrid(blocks), turrets = findTurrets(blocks, grid), guns = findGuns(blocks, grid, turrets), air = findAir(blocks, grid), mp = massProps(blocks);
@@ -302,8 +318,7 @@ function report(blocks) {
   if (wl !== null) {
     r.cob = [mx / V, my / V, mz / V]; const L = Math.min(GY - 1, Math.max(0, Math.round(wl))); let I = 0, IL = 0; const w = wid[L]; for (const b of blocks) if (b.grp < 0 && b.y === L && T[b.t].vol > .3) IL += (b.z - r.cob[2]) ** 2; for (const c of air.comps) for (const p of c.cells) if (p[1] === L) IL += (p[2] - r.cob[2]) ** 2; for (let i = 0; i < w.length; i += 2) I += w[i + 1] * (w[i] * w[i] + 1 / 12);
     r.gm = r.cob[1] + I / V - mp.c[1]; r.trim = Math.atan((mp.c[2] - r.cob[2]) / Math.max(1, IL / V)) * 57.3; r.list = Math.atan((mp.c[0] - r.cob[0]) / Math.max(.2, r.gm)) * 57.3;
-    let lo = 0, front = 0, side = new Set(), fr = new Set(); for (const b of blocks) if (b.grp < 0 && b.y - .5 < wl) { fr.add(b.x * 100 + b.y); }
-    front = fr.size; const P = Math.min(pw.W, pw.props * 2.5e6) * .65; r.speed = Math.cbrt(P / (.5 * RHO * (.27 * front + .5) + 1));
+    r.speed = topSpeed(blocks, r);
   }
   r.det = detectOf(blocks, grid, wl, guns); { const k = Object.entries(r.det.types); r.det.range = k.length ? Math.max(...k.map(([t, q]) => typeRange(t, q))) : 0; r.det.err = k.length ? joinErr(k.map(([t, q]) => typeErr(t, q.n))) * r.det.mul : 0;
     const N = r.det.notes = []; if (!k.length) N.push('No working sensors. The crew only sees what is close.'); if (!r.det.central) N.push('No central computer, so it cannot lock on.'); else if (r.det.over > 1.05) N.push('The computers are overloaded, which spoils the fix. Add processor banks.'); if (r.det.loose) N.push('A processor bank is not joined to a central computer.');
@@ -384,16 +399,11 @@ class Ship {
     const b = this.b, old = this.com, mp = massProps(b);
     if (!first) { const p = this.toWorld(mp.c[0], mp.c[1], mp.c[2]); this.vel = this.velAt(p); this.pos = p; }
     this.com = mp.c; this.mass = mp.m; this.I = mp.I; this.pow = powerOf(b, this.grid, this.wl0);
-    const cells = [], pan = []; let rad = 0; this.props = []; this.rudders = []; this.pumps = 0; this.fcs = 0; this.stores = 0; this.tanks = 0; this.bridges = 0; this.nAlive = 0;
-    const open = (x, y, z) => { if (!inGrid(x, y, z)) return true; const c = cid(x, y, z), j = this.grid[c]; if (j >= 0 && b[j].grp < 0 && T[b[j].t].vol > .3) return false; return this.comp[c] <= 0; };
+    const cells = [], pan = hullFaces(b, this.grid, this.comp, mp.c); let rad = 0; this.props = []; this.rudders = []; this.pumps = 0; this.fcs = 0; this.stores = 0; this.tanks = 0; this.bridges = 0; this.nAlive = 0;
     b.forEach((k, i) => {
       if (!k.alive) return; this.nAlive++; const t = T[k.t], x = k.x - mp.c[0], y = k.y - mp.c[1], z = k.z - mp.c[2]; rad = Math.max(rad, x * x + y * y + z * z);
       if (k.t === 14) this.props.push(i); else if (k.t === 15) this.rudders.push(i); else if (k.t === 16) this.pumps++; else if (k.t === 27) this.fcs++; else if (k.t === 19) this.stores++; else if (k.t === 12) this.tanks++; else if (k.t === 10) this.bridges++;
-      if (t.vol) cells.push(x, y, z, t.vol); if (k.grp >= 0 || t.vol <= .3) return;
-      const w = t.wedge ? WEDGES[k.r] : null; let slope = !w;
-      for (let d = 0; d < 6; d++) { const e = DIRS[d]; if (!open(k.x + e[0], k.y + e[1], k.z + e[2])) continue; if (w) { if (d === (w[0] + 2) % 4 && w[0] < 4 || (w[1] < 4 ? d === (w[1] + 2) % 4 : d === 9 - w[1])) { slope = true; continue; } if (d !== w[0] && d !== w[1]) continue; }
-        pan.push(x + e[0] * .5, y + e[1] * .5, z + e[2] * .5, e[0], e[1], e[2], 1); }
-      if (w && slope) { const a = DIRS[w[0]], c = DIRS[w[1]], s = -.70711; pan.push(x, y, z, (a[0] + c[0]) * s, (a[1] + c[1]) * s, (a[2] + c[2]) * s, 1.414); }
+      if (t.vol) cells.push(x, y, z, t.vol);
     });
     for (const c of this.comps) for (const p of c.cells) cells.push(p[0] - mp.c[0], p[1] - mp.c[1], p[2] - mp.c[2], 1);
     this.warm = false; this.cells = new Float32Array(cells); this.pan = new Float32Array(pan); this.radius = Math.sqrt(rad) + 1;
@@ -643,6 +653,6 @@ function unpack(s) {
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 20, 460); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); b.sh = clamp(u[i + 2] || 0, 0, 3); i += 3; } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.5', linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.6', linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
