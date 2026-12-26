@@ -289,6 +289,8 @@ function detectOf(blocks, grid, wl, guns) {
 const typeErr = (t, n) => SENS[t].err / Math.sqrt(Math.min(4, n)); // more of the same sensor helps, up to four
 const typeRange = (t, q) => SENS[t].rng * (t === 35 ? 1 : clamp(.75 + .035 * q.h, .75, 1.35)); // height helps everything but sonar
 const joinErr = L => 1 / Math.sqrt(L.reduce((a, e) => a + 1 / (e * e), 0));
+/* How a face meets the water. n = how much it points along the ship: 1 is a flat bow or stern, .7 a slope, which slips through and has half the drag for the same width, 0 a side. */
+const slip = n => n * n > .3 ? 0 : 1 - n * n;
 /* The faces of the hull that touch the sea, 7 numbers each: middle (from c), direction, size. */
 function hullFaces(b, grid, comp, c) {
   const pan = [], open = (x, y, z) => { if (!inGrid(x, y, z)) return true; const q = cid(x, y, z), j = grid[q]; if (j >= 0 && b[j].grp < 0 && T[b[j].t].vol > .3) return false; return comp[q] <= 0; };
@@ -302,7 +304,7 @@ function hullFaces(b, grid, comp, c) {
 function topSpeed(blocks, r) {
   const c = r.com, P = hullFaces(blocks, r.grid, r.air.comp, c), a = clamp(r.trim || 0, -8, 8) / 57.3, sn = Math.sin(a), cs = Math.cos(a), wy = r.waterline - c[1], under = (y, z) => y * cs - z * sn < wy; // trim > 0: the bow (+z) sits deeper
   const props = blocks.filter(b => b.t === 14 && b.alive !== false), each = props.length ? Math.min(2.5e6, r.power.W / props.length) : 0; let push = 0; for (const b of props) if (under(b.y - c[1], b.z - c[2])) push += DIRS[b.r & 3][2] * each * .65; if (push <= 0) return 0;
-  let quad = 0, lin = 0, wet = 0; for (let i = 0; i < P.length; i += 7) { const f = clamp(wy - (P[i + 1] * cs - P[i + 2] * sn) + .5, 0, 1); if (!f) continue; const n = P[i + 5], A = P[i + 6] * f, flat = 1 - n * n; wet += A; quad += A * .5 * RHO * (n > 0 ? .24 + .76 * flat : .08 + .3 * flat) * Math.abs(n * n * n); lin += A * (700 + 1500 * flat) * n * n; }
+  let quad = 0, lin = 0, wet = 0; for (let i = 0; i < P.length; i += 7) { const f = clamp(wy - (P[i + 1] * cs - P[i + 2] * sn) + .5, 0, 1); if (!f) continue; const n = P[i + 5], A = P[i + 6] * f, flat = slip(n); wet += A; quad += A * .5 * RHO * (n > 0 ? .24 + .76 * flat : .08 + .3 * flat) * Math.abs(n * n * n); lin += A * (700 + 1500 * flat) * n * n; }
   quad += .5 * RHO * .0032 * wet; let lo = 0, hi = 60; for (let i = 0; i < 40; i++) { const v = (lo + hi) / 2; quad * v * v + lin * v < push / Math.max(v, 5) ? lo = v : hi = v; } return lo;
 }
 /* Everything the shipyard shows about a design. */
@@ -473,7 +475,7 @@ class Ship {
       const a = P[i], b = P[i + 1], c = P[i + 2], rx = R[0] * a + R[1] * b + R[2] * c, ry = R[3] * a + R[4] * b + R[5] * c, rz = R[6] * a + R[7] * b + R[8] * c; let f = far ? 1 : W.waveH(px + rx, pz + rz) - (py + ry) + .5; if (f <= 0) continue; if (f > 1) f = 1;
       const l = P[i + 3], m = P[i + 4], n = P[i + 5], nx = R[0] * l + R[1] * m + R[2] * n, ny = R[3] * l + R[4] * m + R[5] * n, nz = R[6] * l + R[7] * m + R[8] * n, A = P[i + 6] * f; wetA += A;
       const un = (vx + w[1] * rz - w[2] * ry) * nx + (vy + w[2] * rx - w[0] * rz) * ny + (vz + w[0] * ry - w[1] * rx) * nz;
-      const flat = 1 - n * n, cd = un > 0 ? .24 + .76 * flat : .08 + .3 * flat, F = -A * (.5 * RHO * cd * un * Math.abs(un) + (700 + 1500 * flat) * un), X = F * nx, Y = F * ny, Z = F * nz;
+      const flat = slip(n), cd = un > 0 ? .24 + .76 * flat : .08 + .3 * flat, F = -A * (.5 * RHO * cd * un * Math.abs(un) + (700 + 1500 * flat) * un), X = F * nx, Y = F * ny, Z = F * nz;
       fx += X; fy += Y; fz += Z; tx += ry * Z - rz * Y; ty += rz * X - rx * Z; tz += rx * Y - ry * X;
     }
     K[0] = fx; K[1] = fy; K[2] = fz; K[3] = tx; K[4] = ty; K[5] = tz; K[6] = wetA; this.warm = true; } else [fx, fy, fz, tx, ty, tz] = K;
@@ -653,6 +655,6 @@ function unpack(s) {
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 20, 460); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); b.sh = clamp(u[i + 2] || 0, 0, 3); i += 3; } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.6', linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.7', linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

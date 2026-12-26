@@ -6,6 +6,6 @@ const check = (n, bl) => { const [a, b] = both(bl); ok(n, Math.abs(a - b) <= .8,
 for (const n of IW.STOCK) check(n, IW.stock(n).blocks);
 const L = IW.stock('Longbow destroyer').blocks, full = check('Longbow again', L);
 ok('without half its propellers it is slower', check('Longbow with half its propellers', (() => { let k = 0; return L.filter(b => b.t !== 14 || k++ % 2); })()) < full);
-check('Longbow without slopes', L.map(b => T[b.t].wedge ? { ...b, t: b.t - 4, r: 0 } : b));
+ok('with square blocks instead of slopes it is slower', check('Longbow without slopes', L.map(b => T[b.t].wedge ? { ...b, t: b.t - 4, r: 0 } : b)) < full - 1);
 ok('no propeller, no speed', IW.report(L.filter(b => b.t !== 14).map(b => ({ ...b }))).speed === 0);
 console.log(bad ? bad + ' FAILED' : 'All checks passed'); process.exit(bad ? 1 : 0);
