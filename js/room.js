@@ -1,4 +1,4 @@
-/* One co-op game: the players, the lobby, and the world they fight in. No graphics and no network code in here; the server (server/coop.cjs) feeds it messages.
+/* One co-op game: the players, the lobby, and the world they fight in. No graphics and no network code in here. It runs in a background worker on the host's computer (js/host.js), and js/peer.js brings it the players' messages.
    say(pid, text) sends one player a message. Players only ever send wishes (steer, aim, fire, lock, build): what happens is worked out here.
    To the players: lobby, full (the whole world, when they come in), s (20 times a second: where ships are, what happened, new and lost shells), me (10 times a second: their own guns, locks and stores), sv (answer to building at sea), over. */
 (function (G) {
