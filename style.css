@@ -15,7 +15,7 @@ h1,h2,#load b{font-family:"Saira Stencil One",Impact,sans-serif;font-weight:400;
 #yard{position:fixed;inset:0;pointer-events:none;display:grid;grid-template:auto minmax(0,1fr) auto/212px minmax(0,1fr) 262px;gap:10px}
 #yard>*{pointer-events:auto;background:var(--en)}
 header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 12px;border-bottom:3px solid var(--ink)}
-header h1{font-size:25px;margin-right:8px}#name{width:210px;height:36px;padding:0 9px;border:1px solid var(--line);border-radius:3px;background:#fff;font-weight:600;user-select:text;-webkit-user-select:text}
+header h1{font-size:25px;margin-right:8px}#ver{display:block;font:500 12px/1.2 "Saira Semi Condensed",Saira,sans-serif;color:var(--soft,#4d5654);letter-spacing:0}#name{width:210px;height:36px;padding:0 9px;border:1px solid var(--line);border-radius:3px;background:#fff;font-weight:600;user-select:text;-webkit-user-select:text}
 .sp{flex:1}.grp{display:flex}.grp button{border-radius:0;margin-left:-1px}.grp button:first-child{border-radius:3px 0 0 3px}.grp button:last-child{border-radius:0 3px 3px 0}
 #pal,#info{border-radius:4px;overflow:auto;align-self:start;max-height:100%;box-shadow:0 2px 12px #0003}
 #pal{margin-left:10px;display:flex;flex-direction:column}#info{grid-column:3;margin-right:10px;padding:12px}
