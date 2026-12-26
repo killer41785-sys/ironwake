@@ -28,7 +28,7 @@ function turret(k, x, y, z, o) {
   const f = o.dir === 2 ? -1 : 1, r = o.dir === 2 ? 2 : 0, cfg = { cal: o.cal, ch: o.ch || 1, sh: o.sh || 0 }, P = (dx, dy, dz, t, rr = 0, q) => k.set(x + dx * f, y + dy, z + dz * f, t, rr, q), W = (dx, dy, dz, a, b) => P(dx, dy, dz, T[o.mat].id + 4, wedgeRot(f > 0 || a > 3 ? a : (a + 2) % 4, f > 0 || b > 3 ? b : (b + 2) % 4));
   const gun = (dx, dz) => { P(dx, 1, dz, 'breech', r, cfg); for (let i = 1; i <= o.len; i++) P(dx, 1, dz + i, i === o.len && o.brake ? 'brake' : i === 1 && o.rot ? 'rotary' : o.len > 2 && !o.rail && i === Math.ceil(o.len * .6) ? 'evac' : o.bar || 'barrel', r); };
   k.set(x, y, z, o.size === 1 ? 'ringS' : o.size === 2 ? 'ringM' : 'ringL'); const M = o.mat;
-  if (o.size === 1) { gun(0, 0); P(-1, 1, 0, 'loader'); P(1, 1, 0, 'ammo'); P(0, 1, -1, o.rot ? 'drive' : 'recoil'); P(-1, 1, -1, 'vent'); P(1, 1, -1, 'fcs'); W(-1, 1, 1, 2, 5); W(1, 1, 1, 2, 5); P(-1, 2, 0, M); P(1, 2, 0, M); P(0, 2, 0, 'gcomp'); P(0, 2, -1, 'vent'); }
+  if (o.size === 1) { gun(0, 0); P(-1, 1, 0, 'loader'); P(1, 1, 0, 'ammo'); P(0, 1, -1, o.rot ? 'drive' : 'recoil'); P(-1, 1, -1, 'vent'); P(1, 1, -1, 'fcs'); W(-1, 1, 1, 2, 5); W(1, 1, 1, 2, 5); P(-1, 2, 0, M); P(1, 2, 0, M); P(0, 2, 0, o.cw ? 'cwis' : 'gcomp'); P(0, 2, -1, 'vent'); }
   else {
     const R = o.size, xs = o.guns === 1 ? [0] : o.guns === 2 ? [-1, 1] : [-2, 0, 2];
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const e = Math.abs(a) === R || Math.abs(b) === R, c = Math.abs(a) === R && Math.abs(b) === R; if (c) { W(a, 1, b, a > 0 ? 3 : 1, b > 0 ? 2 : 0); continue; } if (e) P(a, 1, b, M); if (e) { if (b === R) W(a, 2, b, 2, 5); else if (b === -R) W(a, 2, b, 0, 5); else W(a, 2, b, a > 0 ? 3 : 1, 5); } else P(a, 2, b, M); }
@@ -53,6 +53,7 @@ const KITS = {
   mCell: { name: 'Vertical missile cells', o: { size: 1 }, mis: k => { for (const z of [-1, 1]) for (const x of [-1, 1]) { k.set(x, 0, z, 'launch', 4, { ms: RCP('Sea skimmer') }); for (let y = 1; y < 5; y++) k.set(x, y, z, 'mtube', 4); } k.set(0, 0, 0, 'mrack'); for (const [x, z] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) k.set(x, 0, z, 'mrack'); } },
   light: { name: 'Single light mount', o: { size: 1, cal: 40, len: 3, sh: 2, mat: 'alloy', ch: 1 } },
   mini: { name: 'Minigun, 20 mm', o: { size: 1, cal: 20, len: 5, sh: 0, mat: 'alloy', rot: 1, bar: 'jacket' } },
+  ciws: { name: 'Point defence gun, 20 mm', o: { size: 1, cal: 20, len: 5, sh: 0, mat: 'alloy', rot: 1, bar: 'jacket', cw: 1 } },
   medium: { name: 'Twin 120 mm turret', o: { size: 2, guns: 2, cal: 120, len: 6, sh: 1, mat: 'steel', brake: true } },
   heavy: { name: 'Triple 300 mm turret', o: { size: 3, guns: 3, cal: 300, len: 12, sh: 1, mat: 'armor', brake: false } },
   rail: { name: 'Railgun turret, 120 mm', o: { size: 2, guns: 1, cal: 120, len: 10, mat: 'steel', bar: 'rail', rail: 1 } },
@@ -113,6 +114,9 @@ const LIB = {
   'Badger monitor': () => { const k = new Kit(), h = hull(k, { L: 27, W: 5, D: 4, mat: 'steel', deck: 'steel', bulk: 9 }), d = 3, s = h.z0;
     engine(k, 0, 1, s + 4, 2); k.set(0, 1, s + 6, 'fuel'); k.set(0, 1, s + 7, 'fuel'); k.set(2, 1, s + 6, 'pump'); k.set(-2, 1, s + 6, 'pump'); for (const x of [-1, 1]) k.set(x, 0, s + 1, 'prop'); k.set(0, 0, s + 1, 'rudder'); k.set(0, 1, s + 11, 'magaz');
     turret(k, 0, d, s + 17, { size: 2, guns: 1, cal: 150, len: 6, sh: 2, mat: 'steel', brake: true }); k.fill(-1, 1, d + 1, d + 1, s + 5, s + 9, 'cabin'); k.fill(-1, 1, d + 2, d + 2, s + 8, s + 9, 'steel'); k.set(0, d + 2, s + 8, 'bridge'); k.set(0, d + 2, s + 6, 'funnel'); k.set(0, d + 2, s + 5, 'funnel'); pipes(k, [[0, 3, s + 5], [0, 4, s + 5]]); k.set(0, d + 3, s + 8, 'fcs'); k.set(0, d + 3, s + 9, 'look'); k.set(0, d + 1, s + 8, 'central'); return k.design('Badger monitor'); },
+  'Wasp missile boat': () => { const k = new Kit(), h = hull(k, { L: 27, W: 3, D: 4, mat: 'alloy', bulk: 7 }), d = 3, s = h.z0;
+    engine(k, 0, 1, s + 2, 3); k.set(0, 1, s + 5, 'fuel'); k.set(0, 1, s + 6, 'fuel'); k.set(1, 1, s + 6, 'pump'); k.set(-1, 0, s + 1, 'prop'); k.set(1, 0, s + 1, 'prop'); k.set(0, 0, s + 1, 'rudder'); k.set(0, 1, s + 11, 'magaz');
+    turret(k, 0, d, s + 21, { ...KITS.light.o }); twin(k, 0, d, s + 13, 4, 'Sea skimmer'); k.fill(-1, 1, d + 1, d + 1, s + 7, s + 9, 'cabin'); k.set(0, d + 1, s + 8, 'steel'); k.set(0, d + 2, s + 9, 'bridge'); pipes(k, [[0, 2, s + 4], [0, 2, s + 7], [0, 4, s + 7]]); k.set(0, d + 2, s + 7, 'funnel'); k.set(0, d + 2, s + 8, 'funnel'); k.set(0, d + 3, s + 9, 'radar'); k.set(0, d + 1, s + 9, 'central'); return k.design('Wasp missile boat'); },
 };
 /* Ready-made hulls to build on: one wall thick, few inner walls, no armour belt and a small engine, so a ship designed by hand is always better.
    L, W, D = [least, usual, most]. W is the half width: a hull is 2W + 1 blocks wide */
