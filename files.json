@@ -1,5 +1,5 @@
 {
- "version": "1.22",
+ "version": "1.23",
  "app": 1,
  "files": {
   "index.html": [
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   24424,
-   "be01b82be701383abe8a573ddf9ea6ab20f3253183647a86775fa5314ab1bb2e"
+   24478,
+   "2f10deed93bd582c68ebdee422d11ac02be91485ee594eab7abee92815298c16"
   ],
   "js/peer.js": [
    7950,
@@ -48,7 +48,7 @@
   ],
   "js/sim.js": [
    116436,
-   "d3a0bbf9cca202b1a68eeff30b1559c409c5ac17dba1944e675a7a2a37e243e0"
+   "650b009bf5d591a19dc1a7a5bf79b943e6ed42cf74492ed1f79f55c081d08116"
   ],
   "js/survival.js": [
    15136,
@@ -59,8 +59,8 @@
    "2e4edb34c21195f00670b289dca2f5082de4798f43309f737b366a07bc57469a"
   ],
   "js/yard.js": [
-   56545,
-   "8a97bb006acf3d6cbb0c48cd1ac5b993bd46fa7f91a418ac941013638dd9e988"
+   56673,
+   "8ba5186801ca7ab1fa351314a1ef7495e6c1b6a2af95115738017b4b846b0ffa"
   ],
   "style.css": [
    16312,
