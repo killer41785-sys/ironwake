@@ -1,5 +1,5 @@
 {
- "version": "1.26",
+ "version": "1.27",
  "app": 1,
  "files": {
   "index.html": [
@@ -19,8 +19,8 @@
    "7f2f424284dcdfd9e852f64494818734b985ad86f836ddbe9448565201fbc970"
   ],
   "js/designs.js": [
-   22188,
-   "fbbe190e9752fc80b77a22b445cd7e0b4cb314fac360c013b30577da9838c0c6"
+   25903,
+   "0d58c1393859754a32146bc1c69d292ee8933cd2c1c0863771a1af516fd42914"
   ],
   "js/hitcam.js": [
    8496,
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   24685,
-   "745bb0c43d24b87d0efd49cb59378c561b6b5fd928062177369ad4a3ae2f644c"
+   29409,
+   "7592e651bb1ae742d90e089306bf051c287a817b776726e74d9931294eecae33"
   ],
   "js/peer.js": [
    7950,
@@ -48,7 +48,7 @@
   ],
   "js/sim.js": [
    117034,
-   "6dc534681390591a8b9bbca9cc757e1685745623c3613aaf0e30e7a38bbabaeb"
+   "5d7bdd623edfbe565507a041ccd99cadb0b1cd8267f265f1886686d550fc6fab"
   ],
   "js/survival.js": [
    15343,
@@ -59,12 +59,12 @@
    "2e4edb34c21195f00670b289dca2f5082de4798f43309f737b366a07bc57469a"
   ],
   "js/yard.js": [
-   56673,
-   "8ba5186801ca7ab1fa351314a1ef7495e6c1b6a2af95115738017b4b846b0ffa"
+   56861,
+   "5ed0dddc27513eb17a3a8d21c452f1891240b95d6ec3386de6cb96ec5e6489d4"
   ],
   "style.css": [
-   16596,
-   "4af6463a0bcf816b2d8e38d8cac8a5043d077b1d388b61b844bf00aa2fd9b2b3"
+   16801,
+   "0df8550dc656a877a693ee448af2995c853530493123b03e08e8d695a84eae80"
   ],
   "vendor/OFL.txt": [
    4488,

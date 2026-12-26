@@ -103,6 +103,27 @@ const LIB = {
     engine(k, 0, 1, s + 4, 2); k.set(0, 1, s + 6, 'fuel'); k.set(0, 1, s + 7, 'fuel'); k.set(2, 1, s + 6, 'pump'); k.set(-2, 1, s + 6, 'pump'); for (const x of [-1, 1]) k.set(x, 0, s + 1, 'prop'); k.set(0, 0, s + 1, 'rudder'); k.set(0, 1, s + 11, 'magaz');
     turret(k, 0, d, s + 17, { size: 2, guns: 1, cal: 150, len: 6, sh: 2, mat: 'steel', brake: true }); k.fill(-1, 1, d + 1, d + 1, s + 5, s + 9, 'cabin'); k.fill(-1, 1, d + 2, d + 2, s + 8, s + 9, 'steel'); k.set(0, d + 2, s + 8, 'bridge'); k.set(0, d + 2, s + 6, 'funnel'); k.set(0, d + 2, s + 5, 'funnel'); pipes(k, [[0, 3, s + 5], [0, 4, s + 5]]); k.set(0, d + 3, s + 8, 'fcs'); k.set(0, d + 3, s + 9, 'look'); k.set(0, d + 1, s + 8, 'central'); return k.design('Badger monitor'); },
 };
+/* Ready-made hulls to build on: one wall thick, few inner walls, no armour belt and a small engine, so a ship designed by hand is always better.
+   L, W, D = [least, usual, most]. W is the half width: a hull is 2W + 1 blocks wide */
+const HULLS = {
+  patrol: { name: 'Patrol boat', L: [17, 19, 25], W: [3, 3, 4], D: [4, 4, 5], mat: 'alloy' }, corvette: { name: 'Corvette', L: [25, 29, 37], W: [3, 4, 5], D: [4, 5, 6], mat: 'steel' }, destroyer: { name: 'Destroyer', L: [37, 45, 57], W: [4, 5, 7], D: [5, 6, 8], mat: 'steel' },
+  cruiser: { name: 'Cruiser', L: [51, 61, 73], W: [5, 7, 9], D: [6, 8, 10], mat: 'steel' }, battle: { name: 'Battleship', L: [69, 81, 89], W: [8, 10, 13], D: [8, 11, 14], mat: 'steel' }, barge: { name: 'Barge', L: [15, 31, 61], W: [4, 7, 12], D: [4, 4, 7], mat: 'wood', blunt: 1 } };
+const HULLMATS = ['wood', 'alloy', 'steel'];
+function readyHull(o) { // o = { type, L, W, D, mat, motor } -> design
+  const H = HULLS[o.type] || HULLS.corvette, lim = (v, [a, b, c]) => Math.max(a, Math.min(c, Math.round(isFinite(v) ? v : b))), L = lim(+o.L, H.L), W = lim(+o.W, H.W), D = Math.min(Math.floor(1.6 * W), lim(+o.D, H.D)) /* deeper than that and it rolls over */, mat = HULLMATS.includes(o.mat) ? o.mat : H.mat, d = D - 1;
+  const make = at => { const k = new Kit(); let s = -Math.floor(L / 2);
+    if (H.blunt) { const e = s + L - 1, up = [0, 1, 1, 0]; k.fill(-W, W, 0, d, s, e, mat); for (let x = -W + 1; x < W; x++) for (let y = 1; y < d; y++) for (let z = s + 1; z < e; z++) if ((z - s) % 15) k.del(x, y, z); for (let x = -W; x <= W; x++) { k.del(x, 0, s); k.set(x, 0, s, T[mat].id + 4, wedgeRot(0, 4)); k.set(x, 0, e, T[mat].id + 4, wedgeRot(2, 4)); } }
+    else s = hull(k, { L, W, D, mat, bulk: 15 }).z0;
+    if (!o.motor) return k;
+    const two = W > 5 && !H.blunt, n = Math.max(1, Math.min(two ? 3 : H.blunt ? 1 : 5, Math.round(L * W * D / (two ? 1900 : 420)))), z = s + at, X = two ? [-3, 3] : [0], mw = 2 * n * X.length, y0 = H.blunt ? 0 : 1; for (const x of X) { engine(k, x, 1, z, n); for (let i = 0; i < Math.ceil(n / 4); i++) { const q = z + Math.min(n - 1, i * 4 + (n > 1 ? 1 : 0)); for (let y = 3; y <= D; y++) k.set(x, y, q, 'pipe'); k.set(x, D + 1, q, 'funnel'); } }
+    for (let i = 0; i < Math.ceil(mw / 4); i++) k.set(two ? (i % 3) - 1 : 0, 1, z + (two ? Math.floor(i / 3) : n + i), 'fuel'); for (const x of [-1, 1]) k.set(x * (two ? 2 : 1), 1, z + n + (two ? 0 : 1), 'pump');
+    const p = Math.ceil(mw / 2.5), P = []; for (let i = 1; P.length < Math.max(2, p) && i < W; i++) P.push(-i, i); const back = H.blunt ? s - 1 : s + 1, py = 0; for (const x of P) k.set(x, py, back, 'prop'); k.set(0, py, back, 'rudder'); if (L > 40) k.set(0, py, back - 1, 'rudder');
+    const c = Math.min(L - 8, at + n + 1); k.fill(-1, 1, D, D, s + c, s + c + 2, 'cabin'); k.set(0, D, s + c + 1, mat); k.set(0, D + 1, s + c + 1, 'bridge'); return k; };
+  let best = make(Math.round(L * .3)); if (o.motor) { let t = 1e9; for (const f of [.16, .24, .32, .4, .48]) { const k = make(Math.max(3, Math.round(L * f))), r = IW.report(k.design('').blocks), q = Math.abs(r.trim || 0) + (r.warn.filter(w => !/guns/i.test(w)).length) * 50; if (q < t) { t = q; best = k; } } }
+  // a short ship lies nose-down: steel ballast low in the stern
+  const s = -Math.floor(L / 2); for (let i = 0, a = 3; i < 9; i++) { if ((IW.report(best.design('').blocks).trim || 0) < 1.8) break; let n = 0; for (; a < L * .4 && n < Math.max(1, W - 2) * 2; a++) for (let x = 0; x < W - 1; x++) for (const q of x ? [x, -x] : [0]) for (let y = 1; y < Math.min(3, d); y++) if (!best.get(q, y, s + a)) { best.set(q, y, s + a, 'steel'); n++; } }
+  return best.design(H.name); }
+Object.assign(IW, { HULLS, HULLMATS, readyHull });
 const cache = {}; IW.stock = name => cache[name] || (cache[name] = LIB[name]()); IW.STOCK = Object.keys(LIB); IW.KITS = KITS; IW.kitBlocks = kitBlocks; Object.assign(IW, { turnBlocks, cutTurret, packTurret, addTurret }); IW.Kit = Kit;
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

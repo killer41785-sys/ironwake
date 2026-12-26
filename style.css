@@ -76,3 +76,5 @@ dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin:0}dt
 
 #axes{display:flex;align-items:center}#axes b{margin-right:8px}#axes button{padding:4px 10px;font-size:14px}
 .gn em.slow{color:#a3271c;font-weight:600;margin:3px 0 0;clear:both}
+
+.sh.hty{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}.hty button[aria-pressed=true]{background:var(--ink);color:#fff}#hpic{width:100%;height:auto;display:block;border-radius:3px;margin:8px 0}
