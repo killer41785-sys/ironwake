@@ -8,10 +8,10 @@ const SALVAGE = .5;      // share of a wreck's remaining value that can be picke
 const KILL = .4;         // share of a beaten ship's full price that always floats up, however badly it was shot to pieces (it2: kills should pay more)
 const WRECK = 4;         // seconds from being beaten to breaking up
 const LEVELS = [ // the stages. min and max = what one enemy may be worth in materials, most = how many at once, gap = seconds between arrivals, skill = gunnery (lower is better), boss = the ship that brings the sea chart
-  { min: 0, max: 10000, most: 2, gap: [90, 200], skill: 2.2, boss: 'Longbow destroyer' },
-  { min: 3500, max: 20000, most: 2, gap: [80, 180], skill: 1.8, boss: 'Anvil cruiser' },
-  { min: 6000, max: 42000, most: 2, gap: [80, 170], skill: 1.4, boss: 'Colossus battleship' },
-  { min: 8000, max: 90000, most: 3, gap: [70, 160], skill: 1, boss: 'Goliath gun ship' }];
+  { min: 0, max: 10000, most: 2, gap: [90, 200], skill: 2.2, boss: 'Razorback' },
+  { min: 3500, max: 20000, most: 2, gap: [80, 180], skill: 1.8, boss: 'Thunderhead' },
+  { min: 6000, max: 42000, most: 2, gap: [80, 170], skill: 1.4, boss: 'Gemini' },
+  { min: 8000, max: 90000, most: 3, gap: [70, 160], skill: 1, boss: 'Leviathan' }];
 const FIRST = 6, AGAIN = [4, 10]; // beaten ships before a stage's first boss, and between its later ones (picked at random)
 const WEST = 2000;       // metres to sail west to reach the next stage, from where the chart is used. West is +x
 const AWAY = 5500;       // an enemy left this far behind gives up
@@ -19,6 +19,24 @@ const PRICE = { ammo: 100, fuel: 50 }; // materials for a tonne
 const costs = new Map(), worthOf = n => costs.has(n) ? costs.get(n) : costs.set(n, IW.stock(n).blocks.reduce((a, b) => a + valueOf(b), 0)).get(n);
 const enemiesOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return IW.STOCK.filter(n => worthOf(n) >= L.min && worthOf(n) <= L.max && (level > 1 || n !== 'Wasp missile boat')); }; // homing missiles start in stage 2
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+/* What makes each boss a boss. pref = the distance it likes to fight at, tip = what the radio says when it turns up, act = what its captain does on top of an ordinary one, every step */
+const foeOf = s => { let e = null, d = 1e9; for (const q of s.world.ships) if (q.team !== s.team && !q.dead && !q.gone) { const r = Math.hypot(q.pos[0] - s.pos[0], q.pos[2] - s.pos[2]); if (r < d) { d = r; e = q; } } return e && { s: e, d }; };
+const tell = (s, n) => s.world.events.push({ k: 'trick', ship: s, n });
+const BOSSES = {
+  'Razorback': { pref: 550, tip: 'It rams. Turn out of its way when it charges, and shoot at its stern: it has no guns there.', act(s) { // stalks, then charges, then needs a while to come round again
+    const W = s.world, k = s.ctrl, M = s.act || (s.act = { on: 0, t: W.time + 12 }), e = foeOf(s); s.ramming = 1; if (!e) return; const near = e.d < s.radius + e.s.radius;
+    if (!M.on) { if (W.time > M.t && e.d < 1100 && e.d > 200) { M.on = 1; M.t = W.time + 100; M.hit = 0; M.from = W.time; tell(s, 1); } return; }
+    if (near) M.hit += 1 / 60; if (W.time > M.t || M.hit > 6 || s.rammed > (M.from || 0)) { M.on = 0; M.t = W.time + 35; return; }
+    s.ramming = 4; const v = Math.max(6, s.fwd), rx = e.s.pos[0] - s.pos[0], rz = e.s.pos[2] - s.pos[2], qa = e.s.vel[0] ** 2 + e.s.vel[2] ** 2 - v * v, qb = 2 * (rx * e.s.vel[0] + rz * e.s.vel[2]), D = qb * qb - 4 * qa * e.d * e.d, t = clamp(qa < -1 && D > 0 ? (-qb - Math.sqrt(D)) / (2 * qa) : e.d / v, 0, 60), /* where the two courses meet */ x = e.s.pos[0] + e.s.vel[0] * t - s.pos[0], z = e.s.pos[2] + e.s.vel[2] * t - s.pos[2]; const c = -((e.s.pos[0] - s.pos[0]) * (e.s.vel[0] - s.vel[0]) + (e.s.pos[2] - s.pos[2]) * (e.s.vel[2] - s.vel[2])) / e.d, lim = c > 5 && e.d - s.radius < c * 5 ? .2 : 1; /* at full speed it hardly turns any more: that is the moment to get out of its way */ k.rudder = clamp(-IW.wrap(Math.atan2(x, z) - Math.atan2(s.R[2], s.R[8])) * 2 + s.w[1] * 6, -lim, lim); k.throttle = 1; if (lim < 1 && s.R[2] * (e.s.pos[0] - s.pos[0]) + s.R[8] * (e.s.pos[2] - s.pos[2]) < 0) { M.on = 0; M.t = W.time + 35; s.ramming = 1; } /* missed */ } },
+  'Thunderhead': { pref: 1300, tip: 'It fires all its missiles at once, then has to reload. Have defence guns ready, or get in close.', act(s) {
+    const W = s.world, k = s.ctrl, M = s.act || (s.act = { on: 0, t: W.time + 24 }), e = foeOf(s), L = s.launchers; k.launch = 0; for (const m of W.missiles) if (m.by === s && !m.fan) { m.fan = 1; if (e) { const a = (Math.random() - .5) * 1.5 * e.s.radius; m.off = [a * e.s.R[2], m.off[1], a * e.s.R[8]]; } } /* spread along the whole ship */ if (!e || !L.length || !s.con.has(e.s.id)) return; const n = L.filter(l => l.state === 'ready').length;
+    if (!M.on) { if (W.time > M.t && e.d < 2600 && e.d > 250 && n && n >= L.filter(l => l.left >= 1).length) { M.on = 1; M.t = W.time + 3; tell(s, 1); } return; } if (W.time < M.t) return; /* the warning first */ if (!n || W.time > M.t + 9) { M.on = 0; M.t = W.time + 40; return; } k.launch = 3; } },
+  'Gemini': { pref: 850, tip: 'Two hulls and twelve big guns that all fire together. Between two broadsides you have a few seconds. Flood one hull and it leans over.', act(s) {
+    const W = s.world, k = s.ctrl, M = s.act || (s.act = { on: 0, t: W.time + 8 }), G = s.guns.filter(g => IW.gunNum(g, s.mainCal) === 1 && g.left >= 1); if (!G.length) return; const n = G.filter(g => g.state === 'ready').length;
+    if (!M.on && k.fire && W.time > M.t && (n >= G.length * .45 && G.filter(g => g.cd > 0).length < G.length * .2 || n && W.time > M.t + 8)) { M.on = 1; M.t = W.time + .6; } if (M.on && W.time > M.t) { M.on = 0; M.t = W.time + 5; } k.group = M.on ? 0 : 2; } },
+  'Leviathan': { pref: 1500, tip: 'The flagship. Its railguns run on batteries and generators deep inside. It calls for help when it is hurt.', act(s) {
+    const V = s.world.survival; if (s.act || !V || s.dead || s.nAlive > s.n0 * .82) return; s.act = { on: 1, t: 0 }; tell(s, 1); for (const q of [-1, 1]) { const h = Math.atan2(s.R[2], s.R[8]) + q * 1.6; V.arrive('Wasp missile boat', s.pos[0] + Math.sin(h) * 260, s.pos[2] + Math.cos(h) * 260, h - q * 1.6); } } } };
+const captain = s => { const B = s.boss && BOSSES[s.name.replace(/^Boss: /, '')]; if (!B) return s; s.pref = B.pref; s.think = function (dt) { Ship.prototype.think.call(this, dt); B.act(this); }; return s; };
 class Survival {
   constructor(W, me, mats) { this.W = W; this.me = me; this.crew = []; // the players' ships: one alone, more in co-op
     this.mats = mats; this.level = 1; this.t = 25; this.loot = []; this.got = 0; this.beaten = 0; this.kills = 0; this.bossAt = FIRST; this.bosses = 0; this.chart = false; this.course = null; W.survival = this; W.skill = 1; this.last = ''; if (me) this.join(me); }
@@ -37,8 +55,11 @@ class Survival {
   }
   advance() { this.level++; this.kills = 0; this.bosses = 0; this.bossAt = FIRST; this.course = null; this.chart = false; this.loot = this.loot.filter(l => !l.ch); this.t = Math.max(this.t, 30); this.W.events.push({ k: 'stage', level: this.level }); }
   spawn(boss) {
-    const U = this.up(), m = U[Math.random() * U.length | 0] || this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, S = this.stage, limit = this.level === 1 ? 3000 + 1500 * this.beaten : S.min + (S.max - S.min) * (this.kills + 1) / 4 /* small ones first */, can = enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = boss ? S.boss : this.last = pick[Math.random() * pick.length | 0], s = this.W.add(IW.stock(name), { team: 1, x: m.pos[0] + Math.sin(a) * d, z: m.pos[2] + Math.cos(a) * d, heading: a + Math.PI }); s.skill = S.skill; if (boss) { s.boss = true; s.name = 'Boss: ' + name; }
-    this.W.events.push({ k: 'arrive', ship: s, boss: boss ? 1 : 0, from: COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8] }); return s;
+    const U = this.up(), m = U[Math.random() * U.length | 0] || this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, S = this.stage, limit = this.level === 1 ? 3000 + 1500 * this.beaten : S.min + (S.max - S.min) * (this.kills + 1) / 4 /* small ones first */, can = enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = boss ? S.boss : this.last = pick[Math.random() * pick.length | 0], x = m.pos[0] + Math.sin(a) * d, z = m.pos[2] + Math.cos(a) * d; return this.arrive(name, x, z, a + Math.PI, boss, a);
+  }
+  arrive(name, x, z, heading, boss, a) {
+    const s = this.W.add(IW.stock(name), { team: 1, x, z, heading }); s.skill = this.stage.skill; if (boss) { s.boss = true; s.name = 'Boss: ' + name; captain(s); }
+    if (a !== undefined) this.W.events.push({ k: 'arrive', ship: s, boss: boss ? 1 : 0, from: COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8] }); else this.W.events.push({ k: 'arrive', ship: s, boss: 0, from: '' }); return s;
   }
   step(dt) {
     const W = this.W, U = this.up(), more = Math.max(0, this.crew.filter(m => !m.gone).length - 1), L = this.stage;
@@ -92,12 +113,12 @@ class Survival {
 const R = (v, n) => Math.round(v * n) / n;
 function keepShip(s) { // a ship as it is now, small enough to store
   const off = [], cut = [], hp = [], out = []; s.b.forEach((b, i) => { if (!b.alive) { off.push(i); if (b.off) cut.push(i); } else if (b.hp < T[b.t].hp) hp.push(i, R(b.hp, 10)); });
-  return { d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit: (s.fires || []).map(f => [f.i, R(f.t, 10)]), x: s.pos.map(v => R(v, 1000)), q: s.q.map(v => R(v, 1e5)), v: s.vel.map(v => R(v, 1000)), w: s.w.map(v => R(v, 1e4)), wl: s.wl0, n0: s.n0, thr: R(s.thr, 100), wat: s.comps.map(c => R(c.water, 100)), am: R(s.ammo, 10), fu: R(s.fuel, 10), ch: Math.round(s.charge), ml: s.launchers.map(l => [l.bi, Math.floor(l.left), R(l.cd, 10)]), g: s.guns.map(g => [g.bi, Math.floor(g.left), Math.floor(g.max), Math.round(g.temp), g.k, R(g.cd, 10)]), yaw: s.turrets.map(t => R(t.yaw, 1000)), dead: s.dead ? s.why : '', at: s.deadAt, boss: s.boss ? 1 : 0, skill: s.skill, fi: s.fired || 0, hi: s.hits || 0 };
+  return { d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit: (s.fires || []).map(f => [f.i, R(f.t, 10)]), x: s.pos.map(v => R(v, 1000)), q: s.q.map(v => R(v, 1e5)), v: s.vel.map(v => R(v, 1000)), w: s.w.map(v => R(v, 1e4)), wl: s.wl0, n0: s.n0, thr: R(s.thr, 100), wat: s.comps.map(c => R(c.water, 100)), am: R(s.ammo, 10), fu: R(s.fuel, 10), ch: Math.round(s.charge), ml: s.launchers.map(l => [l.bi, Math.floor(l.left), R(l.cd, 10)]), g: s.guns.map(g => [g.bi, Math.floor(g.left), Math.floor(g.max), Math.round(g.temp), g.k, R(g.cd, 10)]), yaw: s.turrets.map(t => R(t.yaw, 1000)), dead: s.dead ? s.why : '', at: s.deadAt, boss: s.boss ? 1 : 0, act: s.act ? [s.act.on, R(s.act.t, 10)] : 0, skill: s.skill, fi: s.fired || 0, hi: s.hits || 0 };
 }
 function putShip(W, S, team) {
   const d = IW.unpack(S.d), s = new Ship(W, d, { team, player: !team }), off = new Set(S.off), cut = new Set(S.cut); s.wl0 = S.wl; s.supply = !team; for (const i of off) { const b = s.b[i]; b.alive = false; b.hp = 0; b.off = cut.has(i); s.grid[IW.cid(b.x, b.y, b.z)] = -1; } for (let i = 0; i < S.hp.length; i += 2) s.b[S.hp[i]].hp = S.hp[i + 1];
   if (off.size) { s.findHoles(); s.refresh(); } s.pos = S.x.slice(); s.q = S.q.slice(); IW.qmat(s.q, s.R); s.vel = S.v.slice(); s.w = S.w.slice(); s.thr = S.thr; s.n0 = S.n0; s.comps.forEach((c, i) => { c.water = clamp(S.wat[i] || 0, 0, c.cells.length); }); s.water = s.comps.reduce((a, c) => a + c.water, 0); s.ammo = Math.min(S.am, s.stores * IW.STORE); s.fuel = Math.min(S.fu, s.tanks * IW.TANK); s.charge = Math.min(+S.ch || 0, s.pow.batts * IW.BATT);
-  const by = new Map(s.guns.map(g => [g.bi, g])); for (const [bi, left, max, temp, k, cd] of S.g) { const g = by.get(bi); if (g) { g.left = left; g.max = max; g.temp = temp; g.cd = cd; if (k < g.seq.length) { g.k = k; g.s = g.L[g.seq[k]].s; } } } for (const [bi, left, cd] of S.ml || []) { const l = s.launchers.find(l => l.bi === bi); if (l) { l.left = clamp(+left || 0, 0, l.max); l.cd = +cd || 0; } } s.turrets.forEach((t, i) => { t.yaw = t.want = S.yaw[i] || 0; }); for (const [i, t] of S.lit) s.light(i, t, null); if (S.dead) { s.dead = true; s.why = S.dead; s.deadAt = S.at; } if (S.skill) s.skill = S.skill; if (S.boss) s.boss = true; s.fired = S.fi; s.hits = S.hi; W.ships.push(s); return s;
+  const by = new Map(s.guns.map(g => [g.bi, g])); for (const [bi, left, max, temp, k, cd] of S.g) { const g = by.get(bi); if (g) { g.left = left; g.max = max; g.temp = temp; g.cd = cd; if (k < g.seq.length) { g.k = k; g.s = g.L[g.seq[k]].s; } } } for (const [bi, left, cd] of S.ml || []) { const l = s.launchers.find(l => l.bi === bi); if (l) { l.left = clamp(+left || 0, 0, l.max); l.cd = +cd || 0; } } s.turrets.forEach((t, i) => { t.yaw = t.want = S.yaw[i] || 0; }); for (const [i, t] of S.lit) s.light(i, t, null); if (S.dead) { s.dead = true; s.why = S.dead; s.deadAt = S.at; } if (S.skill) s.skill = S.skill; if (S.boss) { s.boss = true; captain(s); if (Array.isArray(S.act)) s.act = { on: S.act[0] ? 1 : 0, t: +S.act[1] || 0, hit: 0 }; } s.fired = S.fi; s.hits = S.hi; W.ships.push(s); return s;
 }
 const keepSea = (W, V) => ({ v: 1, when: Date.now(), time: R(W.time, 1000), sea: W.sea, mats: V.mats, level: V.level, t: R(V.t, 10), got: V.got, beaten: V.beaten, kills: V.kills, bossAt: V.bossAt, bosses: V.bosses, chart: V.chart ? 1 : 0, course: V.course ? R(V.course.x, 10) : null, last: V.last, loot: V.loot.map(l => [R(l.p[0], 10), R(l.p[2], 10), R(l.v[0], 100), R(l.v[1], 100), l.val, R(l.r, 100), l.ch || 0]), foes: W.ships.filter(s => s.team && !s.gone).map(keepShip) });
 const keepRun = (W, me, V) => ({ ...keepSea(W, V), me: keepShip(me) });
@@ -120,6 +141,6 @@ Ship.prototype.refit = function (add) { // put new blocks on a living ship and w
   if (this.guns.length) this.pref = clamp(280 + this.mainCal * 3.6, 350, 1500); return b.slice(b.length - add.length);
 };
 const step = World.prototype.step; World.prototype.step = function (dt) { step.call(this, dt); if (this.survival) this.survival.step(dt); };
-Object.assign(IW, { Survival, keepRun, loadRun, keepSea, loadSea, keepShip, putShip, enemiesOf, PRICE, START, REACH, STAGES: LEVELS.length, WEST, FIRSTBOSS: FIRST });
+Object.assign(IW, { BOSSTIP: n => (BOSSES[n] || { tip: '' }).tip, Survival, keepRun, loadRun, keepSea, loadSea, keepShip, putShip, enemiesOf, PRICE, START, REACH, STAGES: LEVELS.length, WEST, FIRSTBOSS: FIRST });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

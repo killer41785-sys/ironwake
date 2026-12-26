@@ -1,5 +1,5 @@
 {
- "version": "1.36",
+ "version": "1.38",
  "app": 1,
  "files": {
   "index.html": [
@@ -7,8 +7,8 @@
    "51d0d30a604c8c27bccd0e905ff2b326f7ffeb28e2db22bdfb315d85d953318c"
   ],
   "js/battle.js": [
-   57516,
-   "5d00bebb04e40a41145758554ee2f1ca532358c88cf2c8dd2156d90584763e91"
+   57966,
+   "b0e34916a4ae81495a45a104a32c6a863682057e82ba922ee1364107c71e77cf"
   ],
   "js/control.js": [
    6359,
@@ -19,8 +19,8 @@
    "4942a9b9c05505f709b1b963cb398388ae6887bba494db34b36a5217706d4f56"
   ],
   "js/designs.js": [
-   29423,
-   "d8c6f5ed8a693933726d35dbdecc8b51e56b210bf06dd263bf1e3e8e5044458e"
+   40768,
+   "27fe82ed19a854acc281560c61a6d979fd11c3a1e4e2b821c150a46bb1c5850e"
   ],
   "js/hitcam.js": [
    8496,
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   33786,
-   "ebdaa1924d3dc7a9d6aef320d7bb7b75bcc9d165fe3981e8d2b5a162152fe59f"
+   34698,
+   "705907a111346dfef2843e2d1a512f4d19abaf43ae24366f49209f9307102439"
   ],
   "js/misshop.js": [
    8471,
@@ -51,24 +51,24 @@
    "33611ff0eb2401dbb8e0eb3ddc007f338a9763198f27ad110889d998f2f9f506"
   ],
   "js/sim.js": [
-   160819,
-   "45b1696a1d10ed6c071c43998fa6e4e66a1a22170b17f1a66482bd066cc3955c"
+   161596,
+   "fc2bab219cb558ec433d945cac741d0ec71aea767d6ce4e53d1bbeb56e90cc50"
   ],
   "js/survival.js": [
-   18963,
-   "914d2273f8cff61a8103bc3ac0aece485bd1bb68201cb10a89a9ec6879065fa1"
+   23718,
+   "3388d69f1316525d0dd9e0966f6c83eb4a75e93b1b227b8d893bc817c04e7bd3"
   ],
   "js/workshop.js": [
    16037,
    "2e4edb34c21195f00670b289dca2f5082de4798f43309f737b366a07bc57469a"
   ],
   "js/yard.js": [
-   67300,
-   "69cb82bff0bc7176fb2a0744f0923d2cc07822ce54e793fc8568495455d8120d"
+   67582,
+   "1aaa17e0a5a8cfc0564fa4a333b450192616357f4419520f40fb18904c7b3402"
   ],
   "style.css": [
-   18290,
-   "b6ba42be7e8d7952962c56f3896da8b69990d5512b29c81d5ba231121a9d4f87"
+   18525,
+   "b161f44d8f4aa17d1d9b706dac651e8be5eb57ab42672926e9fabeefcdbf2727"
   ],
   "vendor/OFL.txt": [
    4488,
