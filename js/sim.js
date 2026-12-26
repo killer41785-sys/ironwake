@@ -60,6 +60,7 @@ def(50, 'rotary', 'Rotary drum', 'Guns', 700, 40, 150, 140, 'Put it between the 
 def(51, 'chamber', 'Breech block', 'Guns', 2500, 120, 260, 60, 'Lets a gun take a bigger calibre. One gives 280 mm, 3 give 400 mm, 8 give 600 mm and 24 give 1,000 mm. Linked guns share them.', { gun: 1 });
 def(52, 'drive', 'Loader drive', 'Guns', 1400, 20, 80, 70, 'A motor for the autoloaders. Each one makes them 40% faster. Needs an autoloader for every drive.', { gun: 1 });
 def(53, 'motor', 'Turning motor', 'Guns', 1100, 25, 90, 45, 'The gun turns and raises 35% faster for each one, up to 3 times as fast. Good for heavy turrets.', { gun: 1 });
+def(54, 'shop', 'Shell workshop', 'Guns', 1800, 30, 110, 100, 'Lets every gun on the ship fire customized rounds. One is enough, and it can go anywhere. Without it the guns load the nearest standard shell.');
 /* Engines are put together from parts that touch each other, like guns */
 const E = 'Engine';
 def(39, 'crank', 'Crankcase', E, 3000, 40, 160, 30, 'The heart of an engine. Cylinders must touch it. Line several up for a longer engine.', { eng: 1 });
@@ -147,8 +148,10 @@ const MAGL = 8, MAGN = 20;
 function magOf(b) { const L = Array.isArray(b.mag) ? b.mag.slice(0, MAGL).map(q => ({ sh: q.sh, n: clamp(Math.round(q.n) || 1, 1, MAGN) })) : []; return L.length ? L : [{ sh: b.sh || 0, n: 1 }]; }
 function setMag(b, L) { L = magOf({ mag: L }); b.sh = L[0].sh; if (L.length > 1) b.mag = L; else delete b.mag; return b; }
 const magId = b => magOf(b).map(q => q.n + 'x' + shellId(q.sh)).join('+'), magTag = b => { const L = magOf(b); return L.map(q => (L.length > 1 && q.n > 1 ? q.n + ' ' : '') + shellTag(q.sh)).join(', '); };
-function loadGun(g) { // work out every shell in the list; g.s is always the one in the barrel now
-  g.L = magOf(g.p).map(q => ({ sh: q.sh, n: q.n, s: gunStats({ ...g.p, sh: q.sh }) })); g.seq = []; g.L.forEach((q, i) => { for (let k = 0; k < q.n; k++) g.seq.push(i); });
+const plain = sh => { if (typeof sh === 'number' || !sh) return sh || 0; const s = shellSpec(sh); return s.b === 2 ? 3 : s.b === 0 || s.b === 4 ? (s.fill > 0 ? 1 : 0) : 2; }; // the standard shell nearest to a customized one
+const hasShop = blocks => blocks.some(b => b.t === 54 && b.alive !== false), custom = b => magOf(b).some(q => typeof q.sh === 'object');
+function loadGun(g, shop) { // work out every shell in the list; g.s is always the one in the barrel now
+  g.L = magOf(g.p).map(q => { const sh = shop ? q.sh : plain(q.sh); return { sh, n: q.n, s: gunStats({ ...g.p, sh }) }; }); g.seq = []; g.L.forEach((q, i) => { for (let k = 0; k < q.n; k++) g.seq.push(i); });
   g.kg = g.seq.reduce((a, i) => a + g.L[i].s.m + g.L[i].s.mp, 0) / g.seq.length; if (g.L.length > 1) { const r = Math.max(3, Math.floor((400 + 4000 * g.p.ammo) / g.kg)); for (const q of g.L) q.s.rounds = r; } g.k = 0; g.s = g.L[0].s;
 }
 const GAS = .16; // how much of the firing piece one shot fills with gas
@@ -233,7 +236,7 @@ function findTurrets(blocks, grid) {
   return out;
 }
 function findGuns(blocks, grid, turrets) {
-  const guns = [], seen = new Map();
+  const guns = [], seen = new Map(), shop = hasShop(blocks);
   const linked = (a, b) => { // same frame, or through the turret ring
     if (a.grp === b.grp) return true;
     const up = a.grp >= 0 ? a : b, lo = a.grp >= 0 ? b : a;
@@ -269,7 +272,7 @@ function findGuns(blocks, grid, turrets) {
   for (const g of guns) { const c = g.cluster; let k = 0; for (const i of c.parts) if (blocks[i].t === 20) k++; const s = Math.max(1, k), p = g.p;
     p.load = c.load / s; p.ammo = c.ammo / s; p.vent = c.vent / s; p.recoil = c.recoil / s; p.drive = c.drive / s; p.trav = c.motor / s;
     p.hold = Math.min(1000, Math.floor(200 * Math.sqrt(1 + c.chamber / s) / 5 + 1e-6) * 5); p.max = Math.min(p.bar, p.hold); p.cal = Math.min(p.want, p.max); // the weakest part sets the largest calibre
-    blocks[g.bi].real = p.cal; for (const i of g.barrels) { blocks[i].cal = p.cal; blocks[i].six = p.rot ? p.nb : 0; } loadGun(g); }
+    blocks[g.bi].real = p.cal; for (const i of g.barrels) { blocks[i].cal = p.cal; blocks[i].six = p.rot ? p.nb : 0; } loadGun(g, shop); }
   return guns;
 }
 /* Air spaces. Water spreads sideways and upward from outside but never down, so an open-topped
@@ -410,7 +413,7 @@ function report(blocks) {
   if (pw.list.some(e => e.mw > 0 && e.vent < 1)) W.push(pw.list.some(e => e.mw > 0 && e.vent < .01) ? 'An engine has no exhaust to the outside. Run exhaust pipes from a cylinder or turbocharger out of the ship.' : 'An engine needs more exhaust. An open pipe end clears 4 MW and a funnel 8 MW.');
   if (wl !== null) for (const b of blocks) if (b.t === 14 && b.y > wl) { W.push('A propeller is above the waterline.'); break; }
   if (!blocks.some(b => b.t === 15)) W.push('No rudder. It will hardly turn.');
-  if (!guns.length) W.push('No guns.');
+  if (!guns.length) W.push('No guns.'); r.shop = hasShop(blocks); if (!r.shop && guns.some(g => custom(g.p))) W.push('No shell workshop, so guns with customized rounds load standard shells.');
   for (const g of guns) { if (!g.p.n) { W.push('A firing piece has no barrel in front of it.'); break; } } r.store = blocks.filter(b => b.t === 19).length; for (const g of guns) if (!g.p.ammo) { W.push('A gun has no magazine touching it.'); break; }
   const held = guns.find(g => g.p.want > g.p.cal); if (held) W.push('A ' + held.p.want + ' mm gun is held to ' + held.p.cal + ' mm. ' + (held.p.bar < held.p.want ? 'Use heavier barrels' : '') + (held.p.bar < held.p.want && held.p.hold < held.p.want ? ' and add breech blocks.' : held.p.hold < held.p.want ? 'Add breech blocks.' : '.')); if (guns.some(g => g.cluster.drive > g.cluster.load)) W.push('A gun has more loader drives than autoloaders.');
   if (blocks.length && looseBlocks(blocks, grid, turrets).length) W.push('Some blocks are not attached to the ship. They will fall off.');
@@ -823,6 +826,6 @@ function unpack(s) {
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 10, 1000); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); const q = u[i + 2] || 0, nb = q >> 4; if (nb) b.nb = clamp(nb, 2, 8); i += 2; if ((q & 15) === 14) { const L = []; let n = u[i + 1] || 0; i += 2; if (n > MAGL) throw Error('This ship code is damaged'); while (n--) { const r = getShell(u, i + 1); L.push({ n: u[i], sh: r.sh }); i = r.i; } setMag(b, L); } else { const r = getShell(u, i); b.sh = r.sh; i = r.i; } } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return fc ? { name: name || 'Ship', blocks, fc } : { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.17', GRAV, qmat, FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.18', plain, hasShop, custom, GRAV, qmat, FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

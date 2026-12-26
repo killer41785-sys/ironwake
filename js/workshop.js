@@ -41,7 +41,7 @@ function verdict(r) {
 IW.workshop = (p, sh, done) => {
   let s = { ...IW.shellSpec(sh), ok: 0 }, base = sh, target = 'hull', range = 1000, tilt = 0; const now = () => typeof base === 'number' ? base : IW.shellSpec({ ...s, ok: 0 });
   const sl = (k, l, a, b, q) => `<label class="sl" id="w_${k}"><span>${l}</span><b></b><input type="range" data-k="${k}" min="${a}" max="${b}" step="${q}"></label>`;
-  IW.modal('Shell workshop', `<div class="ws"><section><canvas id="wPic" width="440" height="130"></canvas>
+  IW.modal('Round customizer', `<div class="ws"><section><canvas id="wPic" width="440" height="130"></canvas>
     <label class="f">Start from<select id="wFrom"></select></label><label class="f">Name<input id="wName" maxlength="24" placeholder="Name it if you like"></label><div class="two"><button id="wSave">Save to my shells</button><button id="wDel">Delete from my shells</button></div>
     <h3>Body</h3><select data-k="b">${BODIES.map((b, i) => `<option value="${i}">${b.name}</option>`).join('')}</select><p class="note" id="wB"></p>${sl('len', 'Length', 60, 160, 5)}${sl('n', 'Pellets', 4, 60, 1)}
     <h3>Filling</h3>${sl('fill', 'Amount', 0, 40, .5)}<div id="wMix">${sl('he', 'Explosive', 0, 10, 1)}${sl('inc', 'Incendiary', 0, 10, 1)}${sl('emp', 'EMP', 0, 10, 1)}</div>
