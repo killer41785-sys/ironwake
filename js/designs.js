@@ -51,6 +51,7 @@ const KITS = {
   heavy: { name: 'Triple 300 mm turret', o: { size: 3, guns: 3, cal: 300, len: 12, sh: 1, mat: 'armor', brake: false } },
   eSmall: { name: 'Small engine, 4 MW', eng: [2, false, 1] },
   eBig: { name: 'Large engine, 8 MW', eng: [4, false, 1] },
+  eGen: { name: 'Generator set, 4 MW', eng: [2, false, 1], gen: 1 },
   eTurbo: { name: 'Turbo engine, 12 MW', eng: [4, true, 2] }
 };
 /* Turrets the player saved. A turret is its ring and everything that turns with it, kept with the ring at 0, 0, 0 and its first gun forward */
@@ -64,7 +65,7 @@ function cutTurret(blocks, rep, ti) { // -> {blocks, ids: which of the ship's bl
   return { blocks: turnBlocks(L, g ? 4 - g.dir : 0), ids, below, dir: g ? g.dir : 0 }; }
 const packTurret = (name, L) => { if (L.some(b => !inGrid(b.x, b.y, b.z))) throw Error('This turret is too long to save'); return IW.pack({ name, blocks: L }); }; // the same code as a ship
 function addTurret(d) { const R = d.blocks.find(b => T[b.t].ring && !b.x && !b.y && !b.z); if (!R) throw Error('No turret ring'); const key = 'my:' + d.name; KITS[key] = { name: d.name, my: d.blocks, o: { size: T[R.t].ring } }; return key; }
-function kitBlocks(key, dir) { if (KITS[key].my) return turnBlocks(KITS[key].my, dir); const k = new Kit(), e = KITS[key].eng; if (e) { engine(k, 0, 0, -(e[0] >> 1), e[0], e[1]); for (let i = 0; i < e[2]; i++) { const y = e[1] ? 3 : 2, z = i * 2 - (e[0] >> 1); k.set(0, y, z, 'pipe'); if (e[0] > 2) k.set(0, y + 1, z, 'funnel'); } return [...k.m.values()]; } const o = KITS[key].o; turret(k, 0, 5, 0, { ...o, dir }); return [...k.m.values()].map(b => ({ ...b, y: b.y - 5 })); }
+function kitBlocks(key, dir) { if (KITS[key].my) return turnBlocks(KITS[key].my, dir); const k = new Kit(), e = KITS[key].eng; if (e) { engine(k, 0, 0, -(e[0] >> 1), e[0], e[1]); for (let i = 0; i < e[2]; i++) { const y = e[1] ? 3 : 2, z = i * 2 - (e[0] >> 1); k.set(0, y, z, 'pipe'); if (e[0] > 2) k.set(0, y + 1, z, 'funnel'); } if (KITS[key].gen) { k.set(0, 0, -2, 'gen'); k.set(0, 1, -2, 'gen'); k.set(1, 0, -2, 'batt'); k.set(-1, 0, -2, 'batt'); } return [...k.m.values()]; } const o = KITS[key].o; turret(k, 0, 5, 0, { ...o, dir }); return [...k.m.values()].map(b => ({ ...b, y: b.y - 5 })); }
 function machinery(k, h, z, rows, w, props, o = {}) { let y = 1; for (let i = 0; i < rows; i++) for (let x = -w; x <= w; x++) k.set(x, y, z + i, (i + x + 40) % 5 === 0 ? 'fuel' : 'engine'); for (const x of props) { const s = h.z0; k.set(x, 1, s, T[o.mat || 'steel'].id); k.set(x, 0, s + 1, 'steel'); k.set(x, 0, s, 'prop'); } }
 
 const LIB = {

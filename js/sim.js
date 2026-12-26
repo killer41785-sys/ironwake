@@ -35,7 +35,7 @@ def(10, 'bridge', 'Command bridge', 'Machinery', 1500, 120, 800, 50, 'The ship i
 def(11, 'engine', 'Diesel engine', 'Machinery', 4000, 30, 120, 60, 'A whole 1 MW engine in one block, from older ships.', { old: 1 });
 def(12, 'fuel', 'Fuel tank', 'Machinery', 900, 15, 55, 12, 'One tank feeds 4 MW of engines and holds 3 tonnes of fuel. In survival engines burn it, and materials turn into more. Explodes when destroyed.');
 def(13, 'funnel', 'Funnel', 'Machinery', 400, 15, 60, 10, 'The end of an exhaust. Join it to exhaust pipes with nothing above it, and it clears 8 MW.');
-def(14, 'prop', 'Propeller', 'Machinery', 1500, 30, 110, 40, 'Turns up to 2.5 MW into thrust. Must be underwater. The arrow shows the push.', { rots: 4, vol: .4 });
+def(14, 'prop', 'Electric propeller', 'Machinery', 1500, 30, 110, 40, 'Turns up to 2.5 MW into thrust. Works anywhere under water, without a shaft. The arrow shows the push.', { rots: 4, vol: .4 });
 def(15, 'rudder', 'Rudder', 'Machinery', 800, 20, 80, 20, 'Steers using water flow, so it works best far aft and near a propeller.', { vol: .2, thin: 1 });
 def(16, 'pump', 'Bilge pump', 'Machinery', 900, 15, 60, 20, 'Pumps 0.4 m³ of flood water a second while the engines run.');
 
@@ -71,6 +71,12 @@ def(43, 'rad', 'Radiator', E, 1000, 15, 50, 20, 'Cools 4 cylinders. Works at 40%
 def(44, 'pipe', 'Exhaust pipe', E, 300, 15, 60, 8, 'Start it at a cylinder or turbocharger and run it out of the ship. An open end outside clears 4 MW, a funnel on it 8 MW. It goes through decks without leaking. It bends by itself to meet other pipes; press R to set it straight one way.', { port: 1, rots: 4 });
 def(55, 'elbow', 'Corner pipe', E, 300, 15, 60, 10, 'An exhaust pipe with a bend. It turns to meet the pipes around it; press R to turn it yourself. Only its two openings carry exhaust.', { port: 1, rots: 12 });
 def(56, 'tee', 'T pipe', E, 400, 15, 70, 12, 'An exhaust pipe with three openings: join two engines into one pipe, or split one pipe in two. Press R to turn it. Every open end outside clears 4 MW.', { port: 1, rots: 12 });
+/* Shafts and electricity. A shaft joins what touches its two ends; a transmission and a generator join on every side */
+def(57, 'shaft', 'Drive shaft', E, 350, 40, 120, 8, 'Carries engine power in a straight line. One end goes on a crankcase, transmission or generator, the other on a shaft propeller. Press R to turn it.', { rots: 4 });
+def(58, 'gear', 'Transmission', E, 1800, 35, 130, 60, 'Joins shafts on every side, so power can turn a corner, climb or be shared. Lets shaft propellers go astern. Takes 4% of the power.');
+def(59, 'gen', 'Generator', E, 2200, 25, 90, 70, 'Makes electricity from up to 3 MW of engine power. Put it on a crankcase, shaft or transmission. It charges batteries, and gets what the shaft propellers leave over.');
+def(60, 'batt', 'Battery', E, 2600, 15, 70, 60, 'Stores 150 MJ from the generators. Turns the electric propellers slowly when the engines or the fuel are gone. Burns when destroyed.');
+def(61, 'screw', 'Shaft propeller', E, 2400, 40, 160, 70, 'Turns up to 5 MW into thrust, with 25% more push for the power than an electric one. Must be underwater, with a shaft, transmission or crankcase right in front of it. The arrow shows the push.', { rots: 4, vol: .4 });
 const HOT = t => t === 40 || t === 42, FLUE = t => t === 44 || t === 13 || t === 55 || t === 56; // what exhaust comes out of, and what carries it
 /* Which sides a pipe opens to, one bit for each of DIRS. A plain pipe that nobody turned (r 0) opens wherever it is joined; a pipe that was turned, a corner and a T keep their shape */
 const bits = L => L.reduce((m, i) => m | 1 << i, 0), OPP = [2, 3, 0, 1, 5, 4], TEES = []; for (const [a, b] of [[4, 5], [0, 2], [1, 3]]) for (let i = 0; i < 6; i++) if (i !== a && i !== b) TEES.push(bits([a, b, i]));
@@ -86,7 +92,7 @@ def(35, 'sonar', 'Sonar', D, 1500, 40, 120, 140, 'Goes below the waterline. Hear
 def(36, 'gcomp', 'Gun computer', D, 600, 20, 70, 90, 'Attach it to a gun. Only guns with one can follow the ship you have locked on to.', { gun: 1, load: 2 });
 def(37, 'central', 'Central computer', D, 3000, 30, 140, 300, 'Needed to lock on. Gives 20 computing power. Keep it behind armour.');
 def(38, 'bank', 'Processor bank', D, 1200, 20, 80, 120, 'Adds 10 computing power when joined to a central computer.');
-const STORE = 3000, TANK = 3000, BURN = 100 / 60, CARRY = 60; // kg in an ammo storage, kg in a fuel tank, kg one engine burns a second at full power, kg a storage hands to the guns a second
+const BATT = 150e6, CREEP = 1e6, GEN = 3e6, SCREW = 5e6, EPROP = 2.5e6, STORE = 3000, TANK = 3000, BURN = 100 / 60, CARRY = 60; // kg in an ammo storage, kg in a fuel tank, kg one engine burns a second at full power, kg a storage hands to the guns a second
 const SENS = { 31: { n: 'Lookouts', rng: 1800, err: .018 }, 32: { n: 'Search radar', rng: 4500, err: .012 }, 33: { n: 'Tracking radar', rng: 3000, err: .005 }, 34: { n: 'Thermal sight', rng: 2200, err: .012 }, 35: { n: 'Sonar', rng: 1400, err: .035 } };
 /* Fire control: what the guns and computers do by themselves. Saved with the ship.
    far 1 = shoot even when the shell can't get there. share 0 = all guns on the lock, 1 = each gun its best target, 2 = main guns on the lock, light guns their own.
@@ -342,19 +348,36 @@ function joins(blocks, turrets, a, b) {
   const A = T[a.t], B = T[b.t]; if (a.grp !== b.grp) { const up = a.grp >= 0 ? a : b, lo = a.grp >= 0 ? b : a; return lo.grp < 0 && !!T[lo.t].ring && blocks[turrets[up.grp].ring] === lo && (!!T[up.t].gun || up.y === lo.y + 1); }
   if (A.eng && B.eng) return !(a.t === 40 && b.t === 40); if (FLUE(a.t) || FLUE(b.t)) return (FLUE(a.t) || HOT(a.t)) && (FLUE(b.t) || HOT(b.t)) && meet(a, b, DIRS.findIndex(d => a.x + d[0] === b.x && a.y + d[1] === b.y && a.z + d[2] === b.z));
   if (A.gunBarrel || B.gunBarrel) { const s = A.gunBarrel ? b : a, e = A.gunBarrel ? a : b, d = DIRS[s.r & 3], ok = (s, e) => { const d = DIRS[s.r & 3]; return e.x === s.x + d[0] && e.y === s.y && e.z === s.z + d[2]; }; return a.t === 20 || b.t === 20 ? ok(s, e) : !!(A.gunBarrel && B.gunBarrel) && !!d && (ok(a, b) || ok(b, a)); }
+  if (lineOf(a) && lineOf(b)) { const d = DIRS.findIndex(d => a.x + d[0] === b.x && a.y + d[1] === b.y && a.z + d[2] === b.z); return !!(lineOf(a) >> d & 1 && lineOf(b) >> OPP[d] & 1); }
   if (A.gun && B.gun) return true; return (a.t === 37 || a.t === 38) && (b.t === 37 || b.t === 38);
 }
-const NEEDS = { 40: 'A cylinder must touch a crankcase.', 41: 'A fuel injector must touch the engine.', 42: 'A turbocharger must touch the engine.', 43: 'A radiator must touch the engine.', 44: 'An exhaust pipe must touch a cylinder, a turbocharger or another pipe, with an opening on that side.', 55: 'No opening of this corner meets a pipe or cylinder. Press R to turn it.', 56: 'No opening of this T meets a pipe or cylinder. Press R to turn it.', 21: 'A barrel goes in front of a firing piece.', 45: 'A barrel goes in front of a firing piece.', 46: 'A barrel goes in front of a firing piece.', 47: 'A barrel goes in front of a firing piece.', 22: 'A muzzle brake goes on the end of a barrel.', 48: 'A barrel evacuator goes in the barrel.', 49: 'A muzzle booster goes on the end of a barrel.', 50: 'A rotary drum goes in front of a firing piece.', 51: 'A breech block must touch the gun.', 52: 'A loader drive must touch the gun.', 53: 'A turning motor must touch the gun.', 38: 'A processor bank must touch a central computer.' };
+const NEEDS = { 57: 'A shaft joins at its two ends. Press R to turn it.', 59: 'A generator must touch a crankcase, a transmission or the end of a shaft.', 61: 'A shaft propeller needs a shaft right in front of it.', 40: 'A cylinder must touch a crankcase.', 41: 'A fuel injector must touch the engine.', 42: 'A turbocharger must touch the engine.', 43: 'A radiator must touch the engine.', 44: 'An exhaust pipe must touch a cylinder, a turbocharger or another pipe, with an opening on that side.', 55: 'No opening of this corner meets a pipe or cylinder. Press R to turn it.', 56: 'No opening of this T meets a pipe or cylinder. Press R to turn it.', 21: 'A barrel goes in front of a firing piece.', 45: 'A barrel goes in front of a firing piece.', 46: 'A barrel goes in front of a firing piece.', 47: 'A barrel goes in front of a firing piece.', 22: 'A muzzle brake goes on the end of a barrel.', 48: 'A barrel evacuator goes in the barrel.', 49: 'A muzzle booster goes on the end of a barrel.', 50: 'A rotary drum goes in front of a firing piece.', 51: 'A breech block must touch the gun.', 52: 'A loader drive must touch the gun.', 53: 'A turning motor must touch the gun.', 38: 'A processor bank must touch a central computer.' };
 function linksOf(blocks, grid, turrets, i) { // -> {to: [touching parts it works with], no: what is wrong}
   const b = blocks[i], to = []; for (const d of N6) { const j = at(grid, b.x + d[0], b.y + d[1], b.z + d[2]); if (j >= 0 && joins(blocks, turrets, b, blocks[j])) to.push(j); }
   const bad = NEEDS[b.t] && (!to.length || b.t === 40 && !to.some(j => blocks[j].t === 39)); return { to: bad ? [] : to, no: bad ? NEEDS[b.t] : '' };
 }
+/* Which sides a part of a shaft line joins on, one bit for each of DIRS */
+const lineOf = b => b.t === 39 || b.t === 58 || b.t === 59 ? 63 : b.t === 57 ? (b.r & 1 ? 10 : 5) : b.t === 61 ? 1 << (b.r & 3) : 0;
+function findShafts(blocks, grid, list) { // shaft lines -> [{eng, gens, screws, gear, parts, load}]. Everything on one line shares its engines
+  const of = new Map(), vis = new Set(), out = []; list.forEach(e => { for (const i of e.parts) if (blocks[i].t === 39) of.set(i, e); });
+  blocks.forEach((b, i) => { if (b.alive === false || vis.has(i) || b.t === 39 || !lineOf(b)) return; const n = { eng: new Set(), gens: 0, screws: [], gear: 0, parts: [] }, st = [i]; vis.add(i);
+    while (st.length) { const q = st.pop(), u = blocks[q], m = lineOf(u); if (u.t !== 39) n.parts.push(q); if (u.t === 58) n.gear++; else if (u.t === 59) n.gens++; else if (u.t === 61) n.screws.push(q); else if (u.t === 39) { const e = of.get(q); if (e && !n.eng.has(e)) { n.eng.add(e); for (const j of e.parts) if (blocks[j].t === 39 && !vis.has(j)) { vis.add(j); st.push(j); } } }
+      for (let d = 0; d < 6; d++) { if (!(m >> d & 1)) continue; const e = DIRS[d], j = at(grid, u.x + e[0], u.y + e[1], u.z + e[2]); if (j < 0 || vis.has(j) || blocks[j].grp !== u.grp || !(lineOf(blocks[j]) >> OPP[d] & 1) || u.t === 39 && blocks[j].t === 39) continue; vis.add(j); st.push(j); } }
+    n.load = n.gens > 0 || n.screws.length > 0; out.push(n); });
+  return out;
+}
+/* Where the power goes. pw = powerOf(), t = throttle -1 to 1, k = share of the engines' power there is -> watts: each electric propeller, each screw per line, what the generators have left for batteries */
+function driveOf(pw, t, k = 1) {
+  const a = Math.abs(t), out = { each: 0, screw: [], spare: 0 }; let G = 0; for (const n of pw.lines) { const P = n.W * k * (n.gear ? .96 : 1), can = t < 0 && !n.gear ? 0 : Math.min(P, SCREW * n.screws.length); out.screw.push(n.screws.length ? can / n.screws.length : 0); G += Math.min(P - can * a, n.gens * GEN) * .95; }
+  const D = pw.direct * k; if (pw.props) out.each = Math.min(EPROP, (D + G) / pw.props); out.spare = Math.max(0, G - Math.max(0, out.each * pw.props * a - D)); return out;
+}
 function powerOf(blocks, grid, wl) { // engines = MW they could give, W = what fuel tanks and funnels let through
-  let e = 0, burn = 0, f = 0, u = 0, props = 0; for (const b of blocks) { if (b.alive === false) continue; if (b.t === 11) e++; else if (b.t === 12) f++; else if (b.t === 13) u++; else if (b.t === 14) props++; } burn = e;
+  let e = 0, burn = 0, f = 0, u = 0, props = 0, batts = 0, gens = 0; for (const b of blocks) { if (b.alive === false) continue; if (b.t === 11) e++; else if (b.t === 12) f++; else if (b.t === 13) u++; else if (b.t === 14) props++; else if (b.t === 60) batts++; else if (b.t === 59) gens++; } burn = e;
   const list = findEngines(blocks, grid); for (const g of list) { e += g.mw; burn += g.burn; }
   const old = e - list.reduce((a, g) => a + g.mw, 0), runs = findFlues(blocks, grid, wl, list), fed = e ? Math.min(1, f * 4 / e) : 0, vented = Math.min(old, u * 4); // the old one-block engines only count funnels
   const W = fed * (vented + (old - vented) * .6 + list.reduce((a, g) => a + g.mw * (.4 + .6 * g.vent), 0));
-  return { engines: e, old, list, runs, outs: runs.filter(r => r.eng.size).flatMap(r => r.outs), burn: burn * fed, fuel: f, funnels: u, props, W: W * 1e6 };
+  for (const g of list) g.W = fed * g.mw * (.4 + .6 * g.vent) * 1e6; const lines = findShafts(blocks, grid, list); let direct = W * 1e6; for (const n of lines) { n.W = 0; if (n.load) for (const g of n.eng) n.W += g.W; direct -= n.W; } // an engine with a loaded shaft gives nothing by itself any more
+  return { lines, direct: Math.max(0, direct), batts, gens, engines: e, old, list, runs, outs: runs.filter(r => r.eng.size).flatMap(r => r.outs), burn: burn * fed, fuel: f, funnels: u, props, W: W * 1e6 };
 }
 /* What a ship can detect with, and how well its computers keep up. wl = waterline height on the grid. */
 function detectOf(blocks, grid, wl, guns) {
@@ -389,7 +412,7 @@ function hullFaces(b, grid, comp, c) {
 /* Top speed in still water, with the same drag as Ship.forces: the speed where the propellers only just beat the water. */
 function topSpeed(blocks, r) {
   const c = r.com, P = hullFaces(blocks, r.grid, r.air.comp, c), a = clamp(r.trim || 0, -8, 8) / 57.3, sn = Math.sin(a), cs = Math.cos(a), wy = r.waterline - c[1], under = (y, z) => y * cs - z * sn < wy; // trim > 0: the bow (+z) sits deeper
-  const props = blocks.filter(b => b.t === 14 && b.alive !== false), each = props.length ? Math.min(2.5e6, r.power.W / props.length) : 0; let push = 0; for (const b of props) if (under(b.y - c[1], b.z - c[2])) push += DIRS[b.r & 3][2] * each * .65; if (push <= 0) return 0;
+  const props = blocks.filter(b => b.t === 14 && b.alive !== false), dr = driveOf(r.power, 1); let push = 0; for (const b of props) if (under(b.y - c[1], b.z - c[2])) push += DIRS[b.r & 3][2] * dr.each * .65; r.power.lines.forEach((n, i) => { for (const j of n.screws) { const b = blocks[j]; if (under(b.y - c[1], b.z - c[2])) push += DIRS[b.r & 3][2] * dr.screw[i] * .65 * 1.25; } }); if (push <= 0) return 0;
   let quad = 0, lin = 0, wet = 0; for (let i = 0; i < P.length; i += 7) { const f = clamp(wy - (P[i + 1] * cs - P[i + 2] * sn) + .5, 0, 1); if (!f) continue; const n = P[i + 5], A = P[i + 6] * f, flat = slip(n); wet += A; quad += A * .5 * RHO * (n > 0 ? .24 + .76 * flat : .08 + .3 * flat) * Math.abs(n * n * n); lin += A * (700 + 1500 * flat) * n * n; }
   quad += .5 * RHO * .0032 * wet; let lo = 0, hi = 60; for (let i = 0; i < 40; i++) { const v = (lo + hi) / 2; quad * v * v + lin * v < push / Math.max(v, 5) ? lo = v : hi = v; } return lo;
 }
@@ -417,12 +440,16 @@ function report(blocks) {
   else if (r.gm < .15 && blocks.length > 1) W.push('Top-heavy: it will roll over. Add beam, or put weight low.');
   if (Math.abs(r.trim || 0) > 2.5) W.push('Weight is too far ' + (r.trim > 0 ? 'forward' : 'aft') + '. It will float nose-' + (r.trim > 0 ? 'down.' : 'up.'));
   if (Math.abs(r.list || 0) > 3) W.push('Weight is off centre. It will lean to one side.');
-  if (!pw.props) W.push('No propeller.'); else if (!pw.engines) W.push(pw.list.length ? 'The engine has no cylinder touching its crankcase.' : 'No engine to turn the propeller.');
+  const screws = pw.lines.reduce((a, n) => a + n.screws.length, 0), notes = pw.notes = [];
+  if (pw.lines.some(n => n.screws.length && !n.eng.size)) W.push('A shaft propeller is not joined to an engine. Run a straight shaft from a crankcase to it.'); if (pw.lines.some(n => n.gens && !n.eng.size)) W.push('A generator is not joined to an engine.');
+  if (pw.props && pw.engines && pw.direct < 1 && !pw.lines.some(n => n.gens && n.eng.size)) W.push('The electric propellers get no power: every engine turns a shaft. Add a generator to it.'); if (pw.batts && !pw.lines.some(n => n.gens && n.eng.size)) W.push('Nothing charges the batteries. Put a generator on an engine.');
+  if (pw.lines.some(n => n.screws.length && n.eng.size && !n.gear)) notes.push('Without a transmission, shaft propellers cannot go astern.'); if (pw.lines.some(n => n.eng.size && n.screws.length && n.W > SCREW * n.screws.length + n.gens * GEN)) notes.push('A shaft line has more engine power than it can use. Add a propeller or a generator.');
+  if (!pw.props && !screws) W.push('No propeller.'); else if (!pw.engines) W.push(pw.list.length ? 'The engine has no cylinder touching its crankcase.' : 'No engine to turn the propeller.');
   if (pw.list.some(e => e.short)) W.push('An engine needs more fuel injectors.'); if (pw.list.some(e => e.cool < .98)) W.push('An engine overheats and loses power. Add radiators.'); if (pw.list.some(e => e.idle)) W.push('A cylinder does not touch a crankcase.');
   if (blocks.some(b => T[b.t].eng) && !pw.list.length) W.push('Engine parts need a crankcase.');
   if (pw.engines > pw.fuel * 4.08) W.push('Not enough fuel tanks for the engines.'); if (pw.old > pw.funnels * 4.08) W.push('Not enough funnels. Some engines run at 60%.');
   if (pw.list.some(e => e.mw > 0 && e.vent < 1)) W.push(pw.list.some(e => e.mw > 0 && e.vent < .01) ? 'An engine has no exhaust to the outside. Run exhaust pipes from a cylinder or turbocharger out of the ship.' : 'An engine needs more exhaust. An open pipe end clears 4 MW and a funnel 8 MW.');
-  if (wl !== null) for (const b of blocks) if (b.t === 14 && b.y > wl) { W.push('A propeller is above the waterline.'); break; }
+  if (wl !== null) for (const b of blocks) if ((b.t === 14 || b.t === 61) && b.y > wl) { W.push('A propeller is above the waterline.'); break; }
   if (!blocks.some(b => b.t === 15)) W.push('No rudder. It will hardly turn.');
   if (!guns.length) W.push('No guns.'); r.shop = hasShop(blocks); if (!r.shop && guns.some(g => custom(g.p))) W.push('No shell workshop, so guns with customized rounds load standard shells.');
   for (const g of guns) { if (!g.p.n) { W.push('A firing piece has no barrel in front of it.'); break; } } r.store = blocks.filter(b => b.t === 19).length; for (const g of guns) if (!g.p.ammo) { W.push('A gun has no magazine touching it.'); break; }
@@ -461,9 +488,9 @@ class Ship {
     this.n0 = this.b.length; this.cost = this.b.reduce((s, b) => s + valueOf(b), 0);
     this.pos = [0, 0, 0]; this.vel = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.w = [0, 0, 0]; this.R = new Float64Array(9); this.com = [0, 0, 0];
     this.ctrl = { throttle: 0, rudder: 0, fire: false, aim: null, aimVel: null, group: 0 }; this.rud = 0; this.thr = 0;
-    this.dead = false; this.why = ''; this.wet = 0; this.over = 0; this.idle = 0; this.water = 0; this.dmgDone = 0; this.kills = 0; this.dirty = false; this.lastRebuild = -9; this.guns = []; this.con = new Map(); this.lock = null; this.wl0 = null; this.supply = false; this.ammo = 0; this.fuel = 0; this.stores = 0; this.tanks = 0;
+    this.dead = false; this.why = ''; this.wet = 0; this.over = 0; this.idle = 0; this.water = 0; this.dmgDone = 0; this.kills = 0; this.dirty = false; this.lastRebuild = -9; this.guns = []; this.con = new Map(); this.lock = null; this.wl0 = null; this.supply = false; this.charge = 0; this.ammo = 0; this.fuel = 0; this.stores = 0; this.tanks = 0;
     const h = o.heading || 0; this.q = [0, Math.sin(h / 2), 0, Math.cos(h / 2)]; qmat(this.q, this.R);
-    this.refresh(true); this.ammo = this.stores * STORE; this.fuel = this.tanks * TANK;
+    this.refresh(true); this.ammo = this.stores * STORE; this.fuel = this.tanks * TANK; this.charge = this.pow.batts * BATT;
     const rep = o.rep || report(design.blocks); this.pos = [o.x || 0, rep.waterline === null ? this.com[1] : this.com[1] - rep.waterline, o.z || 0];
     this.wl0 = rep.waterline; this.pow = powerOf(this.b, this.grid, this.wl0); this.det = detectOf(this.b, this.grid, this.wl0, this.guns);
     this.pref = 900; if (this.guns.length) { const c = Math.max(...this.guns.map(g => g.s.cal)); this.pref = clamp(280 + c * 3.6, 350, 1500); }
@@ -498,7 +525,7 @@ class Ship {
     this.nearMap = null; this.warm = false; this.cells = new Float32Array(cells); this.pan = new Float32Array(pan); this.radius = Math.sqrt(rad) + 1;
     const keep = new Map(this.guns.map(g => [g.bi, g]));
     for (const g of guns) { const o = keep.get(g.bi); g.best = g.L.map((q, i) => Math.min(q.s.reload, o && o.p.want === g.p.want && o.best && o.best[i] || 1e9)); /* how fast it loaded before it was damaged */ if (o) { Object.assign(g, { pitch: o.pitch, yaw: o.yaw, temp: o.temp, cd: o.cd, kick: o.kick, gas: o.gas, spin: o.spin, hot: o.hot, anim: o.anim, state: o.state, tof: o.tof, tg: o.tg, bad: o.bad, k: o.k < g.seq.length ? o.k : 0 }); g.s = g.L[g.seq[g.k]].s; if (g.cd > 0 && g.s.reload < o.s.reload) g.cd *= g.s.reload / o.s.reload; /* a gun that got smaller also finishes the load it is on sooner */ const full = g.s.rounds; g.max = o.max; g.left = Math.min(o.left, full); } else { g.pitch = .03; g.yaw = 0; g.temp = 20; g.cd = Math.random() * .3; g.kick = 0; g.gas = 0; g.spin = 0; g.hot = false; g.anim = 0; g.max = g.s.rounds; g.left = this.supply ? 0 : g.max; g.state = 'idle'; } }
-    this.ammo = Math.min(this.ammo, this.stores * STORE); this.fuel = Math.min(this.fuel, this.tanks * TANK); this.guns = guns; this.turrets.forEach((t, i) => { t.alive = b[t.ring].alive; t.mass = 0; for (const m of t.members) if (b[m].alive) t.mass += b[m].m; t.guns = guns.filter(g => g.grp === i); t.mix = new Set(t.guns.flatMap(g => g.L.map(q => shellId(q.sh)))).size > 1; t.rate = turnRate(t, t.mass, t.guns[0]) * Math.PI / 180; });
+    this.ammo = Math.min(this.ammo, this.stores * STORE); this.fuel = Math.min(this.fuel, this.tanks * TANK); this.charge = Math.min(this.charge, this.pow.batts * BATT); this.guns = guns; this.turrets.forEach((t, i) => { t.alive = b[t.ring].alive; t.mass = 0; for (const m of t.members) if (b[m].alive) t.mass += b[m].m; t.guns = guns.filter(g => g.grp === i); t.mix = new Set(t.guns.flatMap(g => g.L.map(q => shellId(q.sh)))).size > 1; t.rate = turnRate(t, t.mass, t.guns[0]) * Math.PI / 180; });
     this.det = detectOf(b, this.grid, this.wl0, guns); this.mainCal = guns.length ? Math.max(...guns.map(g => g.s.cal)) : 0;
     let x0 = 99, x1 = -99, y0 = 99, y1 = -99, z0 = 99, z1 = -99; for (const k of b) if (k.alive && k.grp < 0) { x0 = Math.min(x0, k.x); x1 = Math.max(x1, k.x); y0 = Math.min(y0, k.y); y1 = Math.max(y1, k.y); z0 = Math.min(z0, k.z); z1 = Math.max(z1, k.z); } this.box = [x0 - .5, y0 - .5, z0 - .5, x1 + .5, y1 + .5, z1 + .5];
     for (const t of this.turrets) { let a = 0, h = t.y; for (const m of t.members) if (b[m].alive) { a = Math.max(a, Math.hypot(b[m].x - t.x, b[m].z - t.z)); h = Math.max(h, b[m].y); } t.reach = a + 1; t.top = h + .5; }
@@ -509,6 +536,7 @@ class Ship {
     if (b.t === 24) { const g = this.guns.find(g => g.cluster.parts.includes(i)), f = g ? g.left / Math.max(1, g.max) : 1; if (f > .02) W.queue.push({ at: W.time + .04 + Math.random() * .25, p, tnt: 6 + 26 * f, by: b.by, mag: true, rec: W.rec }); }
     else if (b.t === 19) { const n = Math.max(1, this.stores), f = this.ammo / (n * STORE); this.ammo *= 1 - 1 / n; this.stores = n - 1; if (f > .02) W.queue.push({ at: W.time + .04 + Math.random() * .25, p, tnt: 5 + 20 * f, by: b.by, mag: true, rec: W.rec }); }
     else if (b.t === 12) { const n = Math.max(1, this.tanks); this.fuel *= 1 - 1 / n; this.tanks = n - 1; W.queue.push({ at: W.time + .03 + Math.random() * .2, p, tnt: this.supply && this.fuel < 50 ? 1.5 : 7, by: b.by, fuel: true, rec: W.rec }); }
+    else if (b.t === 60) { const n = Math.max(1, this.pow.batts), f = this.charge / (n * BATT); this.charge *= 1 - 1 / n; this.pow.batts = n - 1; if (f > .05) W.queue.push({ at: W.time + .03 + Math.random() * .2, p, tnt: 1 + 2 * f, by: b.by, fuel: true, rec: W.rec }); }
   }
   // how many blocks away the nearest part of the ship is, for proximity fuzes (up to 12)
   nearAt(p) {
@@ -547,7 +575,10 @@ class Ship {
   running(dt) { // hand ammunition from the storages to the guns, and burn fuel
     if (this.dead) return; if (this.stores && this.ammo > 0) { let can = CARRY * this.stores * dt + (this.hand || 0); const want = this.guns.filter(g => g.left < g.s.rounds).sort((a, b) => a.left / a.s.rounds - b.left / b.s.rounds); this.hand = want.length ? Math.min(can, Math.max(700, ...want.map(g => g.kg * 1.1))) : 0;
       for (const g of want) { const kg = g.kg, n = Math.min(Math.floor(g.s.rounds - g.left), Math.floor(Math.min(this.hand, this.ammo) / kg)); if (n < 1) continue; g.left += n; this.ammo -= n * kg; this.hand -= n * kg; } }
-    if (this.supply) this.fuel = Math.max(0, this.fuel - this.pow.burn * BURN * (.08 + .92 * Math.abs(this.thr)) * dt);
+    const pw = this.pow, cap = pw.batts * BATT, dr = this.drive = driveOf(pw, this.thr, this.supply && this.fuel <= 0 ? .15 : 1); let load = Math.abs(this.thr);
+    if (cap && this.charge < cap && dr.spare > 0) { const c = Math.min(dr.spare * dt, cap - this.charge); this.charge += c; load = Math.min(1, load + c / dt / Math.max(1, pw.W)); }
+    if (pw.props && this.charge > 0 && (pw.W < 1 || this.supply && this.fuel <= 0)) { dr.each = CREEP; this.charge = Math.max(0, this.charge - CREEP * pw.props * Math.abs(this.thr) * dt); } // no engine or fuel left: the batteries turn the electric propellers
+    if (this.supply) this.fuel = Math.max(0, this.fuel - pw.burn * BURN * (.08 + .92 * load) * dt);
   }
   power() { return this.pow.W * (this.supply && this.fuel <= 0 ? .15 : 1); } // without fuel the engines only limp along
   flood(dt) {
@@ -585,8 +616,8 @@ class Ship {
     for (const c of this.comps) if (c.water > .01) add(this.toWorld(c.cx, c.cy, c.cz), [0, -c.water * RHO * GRAV, 0]);
     // engines and steering
     const k = this.ctrl, off = this.dead; this.thr += clamp((off ? 0 : k.throttle) - this.thr, -dt * .5, dt * .5); this.rud += clamp((off ? 0 : k.rudder) - this.rud, -dt * 1.4, dt * 1.4);
-    const each = this.props.length ? Math.min(2.5e6, this.power() / this.props.length) : 0; let wash = 0; const fwd = R[2] * vx + R[5] * vy + R[8] * vz; this.fwd = fwd;
-    if (each && Math.abs(this.thr) > .01) for (const i of this.props) { const b = this.b[i], p = this.toWorld(b.x, b.y, b.z); if (p[1] > W.waveH(p[0], p[2])) continue; const d = DIRS[b.r & 3], u = this.dirW(d), side = d[2] ? clamp((b.x - this.com[0]) * .4, -1, 1) * this.rud * d[2] : 0, v = Math.abs(vx * u[0] + vy * u[1] + vz * u[2]); const thr = clamp(this.thr + side * .5, -1, 1), T0 = .65 * each * thr / Math.max(v, 5) * (thr < 0 ? .6 : 1); add(p, [u[0] * T0, u[1] * T0, u[2] * T0]); wash = Math.max(wash, thr); }
+    const dr = off ? null : this.drive || driveOf(this.pow, this.thr); let wash = 0; const fwd = R[2] * vx + R[5] * vy + R[8] * vz; this.fwd = fwd;
+    if (dr && Math.abs(this.thr) > .01) for (const [L, each] of [[this.props, dr.each], ...this.pow.lines.map((n, j) => [n.screws, (dr.screw[j] || 0) * 1.25])]) if (each) for (const i of L) { const b = this.b[i]; if (!b.alive) continue; const p = this.toWorld(b.x, b.y, b.z); if (p[1] > W.waveH(p[0], p[2])) continue; const d = DIRS[b.r & 3], u = this.dirW(d), side = d[2] ? clamp((b.x - this.com[0]) * .4, -1, 1) * this.rud * d[2] : 0, v = Math.abs(vx * u[0] + vy * u[1] + vz * u[2]); const thr = clamp(this.thr + side * .5, -1, 1), T0 = .65 * each * thr / Math.max(v, 5) * (thr < 0 ? .6 : 1); add(p, [u[0] * T0, u[1] * T0, u[2] * T0]); wash = Math.max(wash, thr); }
     for (const i of this.rudders) { const b = this.b[i], p = this.toWorld(b.x, b.y, b.z); if (p[1] > W.waveH(p[0], p[2])) continue; const vl = this.dirL(this.velAt(p)), u = vl[2] + wash * 3.5, ang = clamp(this.rud * .6 - Math.atan2(vl[0], Math.abs(u) + 1.5) * .8 * Math.sign(u || 1), -.6, .6), F = .5 * RHO * 4.5 * u * Math.abs(u) * 2.2 * ang; add(p, this.dirW([F, 0, -Math.abs(F) * .25 * Math.sign(u)])); }
     const M = this.mass + this.water * RHO, mf = M / this.mass; this.vel[0] += fx / M * dt; this.vel[1] += fy / M * dt; this.vel[2] += fz / M * dt;
     const t = this.dirL([tx, ty, tz]), wl = this.dirL(w), I = this.I, Ix = I[0] * mf, Iy = I[1] * mf, Iz = I[2] * mf;
@@ -706,7 +737,7 @@ class Ship {
   }
 }
 
-const BURNS = { wood: 3, cork: 4, cabin: 1.5, alloy: .8, steel: .4, armor: .12, fuel: 1.6, ammo: 1.6, magaz: 1.6 }, burnOf = t => { const v = BURNS[T[t].key.replace('W', '')]; return v === undefined ? 1 : v; };
+const BURNS = { wood: 3, cork: 4, cabin: 1.5, alloy: .8, steel: .4, armor: .12, fuel: 1.6, ammo: 1.6, magaz: 1.6, batt: 1.4 }, burnOf = t => { const v = BURNS[T[t].key.replace('W', '')]; return v === undefined ? 1 : v; };
 const ELEC = new Set([27, 31, 32, 33, 34, 35, 36, 37, 38, 52, 53]); // what an electric pulse knocks out
 const fireSize = kg => ({ r: 1 + 1.3 * Math.cbrt(kg), n: Math.ceil(Math.min(30, 1 + 6 * Math.cbrt(kg) * Math.min(1, kg * 4 + .1))), t: Math.min(22, 7 + 4 * Math.cbrt(kg)) }), pulseSize = kg => ({ r: Math.min(60, 2 + 5.5 * Math.cbrt(kg)), t: Math.min(20, 2 + 4 * Math.cbrt(kg)) });
 /* ---------- world ---------- */
@@ -723,7 +754,7 @@ class World {
   }
   checkup(s, dt) {
     s.running(dt); s.flood(dt); s.burn(dt); s.unjam(); if (s.dead) return; const br = s.b.find(b => b.t === 10 && b.alive); if (br) { const p = s.toWorld(br.x, br.y, br.z); s.wet = p[1] < this.waveH(p[0], p[2]) - .3 ? s.wet + dt : 0; } s.over = s.R[4] < .15 ? s.over + dt : 0;
-    const gun = s.guns.some(g => g.left > 0 || s.ammo > 50), eng = s.pow.W > 0 && s.props.length; s.idle = gun ? 0 : s.idle + dt; if (s.wet > 6) s.die('sunk'); else if (s.over > 6) s.die('capsized'); else if (s.idle > (eng ? 45 : 15) && this.time > 20 && !s.isPlayer) s.die('out of action');
+    const gun = s.guns.some(g => g.left > 0 || s.ammo > 50), eng = s.pow.W > 0 && (s.props.length || s.pow.lines.some(n => n.screws.length)); s.idle = gun ? 0 : s.idle + dt; if (s.wet > 6) s.die('sunk'); else if (s.over > 6) s.die('capsized'); else if (s.idle > (eng ? 45 : 15) && this.time > 20 && !s.isPlayer) s.die('out of action');
   }
   collide(dt) {
     const S = this.ships; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
@@ -837,6 +868,6 @@ function unpack(s) {
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 10, 1000); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); const q = u[i + 2] || 0, nb = q >> 4; if (nb) b.nb = clamp(nb, 2, 8); i += 2; if ((q & 15) === 14) { const L = []; let n = u[i + 1] || 0; i += 2; if (n > MAGL) throw Error('This ship code is damaged'); while (n--) { const r = getShell(u, i + 1); L.push({ n: u[i], sh: r.sh }); i = r.i; } setMag(b, L); } else { const r = getShell(u, i); b.sh = r.sh; i = r.i; } } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return fc ? { name: name || 'Ship', blocks, fc } : { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.27', MB, nbOf, needBlocks, breechShare, plain, hasShop, custom, GRAV, qmat, FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, PORTS, openOf, fixedPipe, meet, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.28', IDS: 100, BATT, GEN, SCREW, driveOf, findShafts, MB, nbOf, needBlocks, breechShare, plain, hasShop, custom, GRAV, qmat, FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, PORTS, openOf, fixedPipe, meet, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

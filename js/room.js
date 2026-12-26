@@ -106,7 +106,7 @@ class Room {
   }
   own(s) { // what only this player needs: guns, locks, water, stores
     const L = s.lock, V = this.sv; return { t: 'me', at: r3(this.W.time), id: s.id, G: s.guns.map(g => [STATES.indexOf(g.state), r2(g.cd), Math.floor(g.left), Math.round(g.temp), g.k, r2(g.spin), g.short ? 1 : 0, r2(g.tof || 0), g.tg || 0, Math.floor(g.max)]), con: [...s.con.values()].map(c => [c.s.id, Math.round(c.dist), r4(c.err), c.by]), L: L ? [L.s.id, r2(L.p), r4(L.err), L.blind ? 1 : 0, L.by || []] : 0, K: [...s.locks.values()].map(q => [q.s.id, r2(q.p)]),
-      det: [s.det.power, s.det.gunsWith, r2(s.det.lockTime)], w: s.comps.map(c => Math.round(c.water)), am: Math.round(s.ammo), fu: Math.round(s.fuel), fi: s.fired || 0, hi: s.hits || 0, fr: s.free, sv: V ? [V.mats, V.beaten, V.got] : 0 };
+      det: [s.det.power, s.det.gunsWith, r2(s.det.lockTime)], w: s.comps.map(c => Math.round(c.water)), am: Math.round(s.ammo), fu: Math.round(s.fuel), ch: Math.round(s.charge / 1e4), fi: s.fired || 0, hi: s.hits || 0, fr: s.free, sv: V ? [V.mats, V.beaten, V.got] : 0 };
   }
   judge() {
     const W = this.W, mine = W.ships.filter(s => s.own), foes = W.ships.filter(s => s.team), lose = !mine.some(s => !s.dead), win = !this.sv && foes.length && foes.every(s => s.dead); if (!win && !lose) { this.wait = 0; return; } if ((this.wait += DT) > 6) this.finish(win ? 'win' : 'lose');
