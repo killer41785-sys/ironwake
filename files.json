@@ -1,5 +1,5 @@
 {
- "version": "1.38",
+ "version": "1.39",
  "app": 1,
  "files": {
   "index.html": [
@@ -31,12 +31,12 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   34698,
-   "705907a111346dfef2843e2d1a512f4d19abaf43ae24366f49209f9307102439"
+   34901,
+   "35a140198aaea59502fbfd103dd0ef164a4f15531042a98b942ad8622ee8ce58"
   ],
   "js/misshop.js": [
-   8471,
-   "7663a47c9c0b802a3d10673635bdd9cf2c07bffb3bad1df7ffb4f686ba68c7dd"
+   9469,
+   "b786783146ae614ee25938a5914b0a95b0002f46d506226015f17a67ff7bb121"
   ],
   "js/peer.js": [
    7950,
@@ -51,8 +51,8 @@
    "33611ff0eb2401dbb8e0eb3ddc007f338a9763198f27ad110889d998f2f9f506"
   ],
   "js/sim.js": [
-   161596,
-   "fc2bab219cb558ec433d945cac741d0ec71aea767d6ce4e53d1bbeb56e90cc50"
+   162213,
+   "24494c987310f3e75f22d7e2a72780b47783035e5667788ad40c303cc017004c"
   ],
   "js/survival.js": [
    23718,
