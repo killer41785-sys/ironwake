@@ -13,27 +13,31 @@ const costs = new Map(), worthOf = n => costs.has(n) ? costs.get(n) : costs.set(
 const enemiesOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return IW.STOCK.filter(n => worthOf(n) <= L.max); };
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 class Survival {
-  constructor(W, me, mats) { this.W = W; this.me = me; this.mats = mats; this.level = 1; this.t = 25; this.loot = []; this.got = 0; this.beaten = 0; W.survival = this; W.skill = 1; this.last = '';
+  constructor(W, me, mats) { this.W = W; this.me = me; this.crew = []; // the players' ships: one alone, more in co-op
+    this.mats = mats; this.level = 1; this.t = 25; this.loot = []; this.got = 0; this.beaten = 0; W.survival = this; W.skill = 1; this.last = ''; if (me) this.join(me); }
+  join(me) { this.crew.push(me); if (!this.me) this.me = me;
     me.supply = true; for (const g of me.guns) g.left = Math.floor(g.s.rounds * .2); me.ammo = me.stores * IW.STORE * .5; me.fuel = me.tanks * IW.TANK * .7; }
+  up() { return this.crew.filter(m => !m.dead && !m.gone); }
+  near(p) { let b = null, d = 1e9; for (const m of this.up()) { const q = Math.hypot(m.pos[0] - p[0], m.pos[2] - p[2]); if (q < d) { d = q; b = m; } } return b ? { m: b, d } : null; }
   foes() { return this.W.ships.filter(s => s.team && !s.dead).length; }
   spawn() {
-    const m = this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, limit = 3000 + 1500 * this.beaten /* small ones first */, can = enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = this.last = pick[Math.random() * pick.length | 0], s = this.W.add(IW.stock(name), { team: 1, x: m.pos[0] + Math.sin(a) * d, z: m.pos[2] + Math.cos(a) * d, heading: a + Math.PI }); s.skill = LEVELS[Math.min(this.level, LEVELS.length) - 1].skill;
+    const U = this.up(), m = U[Math.random() * U.length | 0] || this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, limit = 3000 + 1500 * this.beaten /* small ones first */, can = enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = this.last = pick[Math.random() * pick.length | 0], s = this.W.add(IW.stock(name), { team: 1, x: m.pos[0] + Math.sin(a) * d, z: m.pos[2] + Math.cos(a) * d, heading: a + Math.PI }); s.skill = LEVELS[Math.min(this.level, LEVELS.length) - 1].skill;
     this.W.events.push({ k: 'arrive', ship: s, from: COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8] }); return s;
   }
   step(dt) {
-    const W = this.W, m = this.me, L = LEVELS[Math.min(this.level, LEVELS.length) - 1];
-    for (const s of W.ships.slice()) if (s.team) { if (s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; } else if (W.time - s.deadAt > WRECK) this.breakUp(s); } else if (W.tick % 60 === 0 && Math.hypot(s.pos[0] - m.pos[0], s.pos[2] - m.pos[2]) > AWAY) { W.events.push({ k: 'left', ship: s }); this.remove(s); } }
-    if (!m.dead) {
-      if ((this.t -= dt) <= 0) { if (this.foes() < (this.beaten < 3 ? 1 : L.most)) { this.spawn(); this.t = L.gap[0] + Math.random() * (L.gap[1] - L.gap[0]); } else this.t = 15; }
-      const box = m.box; this.loot = this.loot.filter(l => {
+    const W = this.W, U = this.up(), more = Math.max(0, this.crew.filter(m => !m.gone).length - 1), L = LEVELS[Math.min(this.level, LEVELS.length) - 1];
+    for (const s of W.ships.slice()) if (s.team) { if (s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; } else if (W.time - s.deadAt > WRECK) this.breakUp(s); } else if (W.tick % 60 === 0 && U.length && this.near(s.pos).d > AWAY) { W.events.push({ k: 'left', ship: s }); this.remove(s); } }
+    if (U.length) {
+      if ((this.t -= dt) <= 0) { if (this.foes() < (this.beaten < 3 ? 1 : L.most) + more) { this.spawn(); this.t = (L.gap[0] + Math.random() * (L.gap[1] - L.gap[0])) / (1 + .6 * more); } else this.t = 15; }
+      this.loot = this.loot.filter(l => {
         l.p[0] += l.v[0] * dt; l.p[2] += l.v[1] * dt; l.v[0] *= 1 - .5 * dt; l.v[1] *= 1 - .5 * dt;
-        if (Math.hypot(l.p[0] - m.pos[0], l.p[2] - m.pos[2]) > m.radius + REACH) return true; const q = m.toLocal([l.p[0], m.pos[1], l.p[2]]), dx = Math.max(box[0] - q[0], 0, q[0] - box[3]), dz = Math.max(box[2] - q[2], 0, q[2] - box[5]);
+        const N = this.near(l.p), m = N.m, box = m.box; if (N.d > m.radius + REACH) return true; const q = m.toLocal([l.p[0], m.pos[1], l.p[2]]), dx = Math.max(box[0] - q[0], 0, q[0] - box[3]), dz = Math.max(box[2] - q[2], 0, q[2] - box[5]);
         if (Math.hypot(dx, dz) > REACH) return true; this.mats += l.val; this.got += l.val; W.events.push({ k: 'pickup', val: l.val, p: l.p.slice() }); return false; });
     }
   }
-  cap(what) { return what === 'ammo' ? this.me.stores * IW.STORE : this.me.tanks * IW.TANK; }
-  make(what, tonnes = 1) { // turn materials into ammunition or fuel -> {kg, cost} or {no: why not}
-    const m = this.me, cap = this.cap(what), room = cap - m[what], word = what === 'ammo' ? 'ammunition' : 'fuel'; if (m.dead) return { no: 'Your ship is lost.' }; if (!cap) return { no: what === 'ammo' ? 'Build an ammo storage first.' : 'Build a fuel tank first.' };
+  cap(what, m = this.me) { return what === 'ammo' ? m.stores * IW.STORE : m.tanks * IW.TANK; }
+  make(what, tonnes = 1, m = this.me) { // turn materials into ammunition or fuel -> {kg, cost} or {no: why not}
+    const cap = this.cap(what, m), room = cap - m[what], word = what === 'ammo' ? 'ammunition' : 'fuel'; if (m.dead) return { no: 'Your ship is lost.' }; if (!cap) return { no: what === 'ammo' ? 'Build an ammo storage first.' : 'Build a fuel tank first.' };
     if (room < 10) return { no: what === 'ammo' ? 'The ammo storage is full.' : 'The fuel tanks are full.' }; const cost = Math.min(Math.ceil(Math.min(room, tonnes * 1000) / 1000 * PRICE[what]), this.mats); if (cost < 1) return { no: 'You have no materials to turn into ' + word + '.' };
     const kg = Math.min(room, cost / PRICE[what] * 1000); this.mats -= cost; m[what] += kg; return { kg, cost };
   }
@@ -45,25 +49,25 @@ class Survival {
     W.events.push({ k: 'wreck', ship: s, val, blocks: left.map(i => ({ i, p: s.blockWorld(i) })) }); this.remove(s);
   }
   /* ---------- building at sea: every change is paid for from the materials ---------- */
-  build(list) { // -> {cost} or {no: why not}
-    const cost = list.reduce((a, b) => a + valueOf(b), 0); if (this.me.dead) return { no: 'Your ship is lost.' }; if (cost > this.mats) return { no: 'That needs ' + cost + ' materials. You have ' + this.mats + '.' };
-    const put = this.me.refit(list); if (!put.length) return { no: 'That would not be attached to the ship.' }; const paid = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= paid; return { cost: paid };
+  build(list, m = this.me) { // -> {cost} or {no: why not}
+    const cost = list.reduce((a, b) => a + valueOf(b), 0); if (m.dead) return { no: 'Your ship is lost.' }; if (cost > this.mats) return { no: 'That needs ' + cost + ' materials. You have ' + this.mats + '.' };
+    const put = m.refit(list); if (!put.length) return { no: 'That would not be attached to the ship.' }; const paid = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= paid; return { cost: paid };
   }
-  scrap(set) { // take blocks off for half of what they are worth
-    const m = this.me, L = [...set].filter(i => m.b[i] && m.b[i].alive); if (!L.length || m.dead) return { no: 'Nothing there.' }; const n = m.b.filter(b => b.alive && b.t === 10).length; if (L.filter(i => m.b[i].t === 10).length >= n) return { no: 'The ship needs a command bridge.' };
+  scrap(set, m = this.me) { // take blocks off for half of what they are worth
+    const L = [...set].filter(i => m.b[i] && m.b[i].alive); if (!L.length || m.dead) return { no: 'Nothing there.' }; const n = m.b.filter(b => b.alive && b.t === 10).length; if (L.filter(i => m.b[i].t === 10).length >= n) return { no: 'The ship needs a command bridge.' };
     let v = 0; for (const i of L) { const b = m.b[i]; v += valueOf(b) * clamp(b.hp / T[b.t].hp, 0, 1) * SALVAGE; b.alive = false; b.hp = 0; b.off = true; m.grid[IW.cid(b.x, b.y, b.z)] = -1; } v = Math.floor(v); this.mats += v; m.refit([]); m.dirty = true; return { got: v };
   }
-  patch(set) { // mend damaged blocks: the share of the value that is missing
-    const m = this.me; let paid = 0, n = 0; for (const i of set) { const b = m.b[i]; if (!b || !b.alive || b.hp >= T[b.t].hp) continue; const c = Math.max(1, Math.round(valueOf(b) * (1 - b.hp / T[b.t].hp))); if (c > this.mats) return { cost: paid, n, short: true }; this.mats -= c; paid += c; b.hp = T[b.t].hp; n++; } return { cost: paid, n };
+  patch(set, m = this.me) { // mend damaged blocks: the share of the value that is missing
+    let paid = 0, n = 0; for (const i of set) { const b = m.b[i]; if (!b || !b.alive || b.hp >= T[b.t].hp) continue; const c = Math.max(1, Math.round(valueOf(b) * (1 - b.hp / T[b.t].hp))); if (c > this.mats) return { cost: paid, n, short: true }; this.mats -= c; paid += c; b.hp = T[b.t].hp; n++; } return { cost: paid, n };
   }
-  lost() { return this.me.b.filter(b => !b.alive && !b.off); }
-  bill() { const m = this.me; let c = 0; for (const b of m.b) if (b.alive) { if (b.hp < T[b.t].hp) c += Math.max(1, Math.round(valueOf(b) * (1 - b.hp / T[b.t].hp))); } else if (!b.off) c += valueOf(b); return c; }
-  mendAll() { // damaged blocks first, then the lost ones, lowest first, as far as the materials go
-    const m = this.me, r = this.patch(m.b.keys()); let left = this.mats; const by = new Map(), out = [], q = [];
-    for (const b of this.lost()) by.set(IW.cid(b.x, b.y, b.z), b); const near = (x, y, z) => { for (const d of IW.DIRS) { if (!IW.inGrid(x + d[0], y + d[1], z + d[2])) continue; const k = IW.cid(x + d[0], y + d[1], z + d[2]), b = by.get(k); if (b) { by.delete(k); q.push(b); } } };
+  lost(m = this.me) { return m.b.filter(b => !b.alive && !b.off); }
+  bill(m = this.me) { let c = 0; for (const b of m.b) if (b.alive) { if (b.hp < T[b.t].hp) c += Math.max(1, Math.round(valueOf(b) * (1 - b.hp / T[b.t].hp))); } else if (!b.off) c += valueOf(b); return c; }
+  mendAll(m = this.me) { // damaged blocks first, then the lost ones, lowest first, as far as the materials go
+    const r = this.patch(m.b.keys(), m); let left = this.mats; const by = new Map(), out = [], q = [];
+    for (const b of this.lost(m)) by.set(IW.cid(b.x, b.y, b.z), b); const near = (x, y, z) => { for (const d of IW.DIRS) { if (!IW.inGrid(x + d[0], y + d[1], z + d[2])) continue; const k = IW.cid(x + d[0], y + d[1], z + d[2]), b = by.get(k); if (b) { by.delete(k); q.push(b); } } };
     for (const b of m.b) if (b.alive) near(b.x, b.y, b.z);
     while (q.length) { let k = 0; for (let i = 1; i < q.length; i++) if (q[i].y < q[k].y) k = i; const b = q.splice(k, 1)[0], v = valueOf(b); if (v > left) continue; left -= v; out.push({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r, c: b.c, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb }); near(b.x, b.y, b.z); }
-    let n = r.n; if (out.length) { const put = m.refit(out); n += put.length; const c = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= c; r.cost += c; } return { cost: r.cost, n, left: this.bill() };
+    let n = r.n; if (out.length) { const put = m.refit(out); n += put.length; const c = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= c; r.cost += c; } return { cost: r.cost, n, left: this.bill(m) };
   }
 }
 Ship.prototype.refit = function (add) { // put new blocks on a living ship and work everything out again. Returns the blocks that really went on

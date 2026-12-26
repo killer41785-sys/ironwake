@@ -1,0 +1,1 @@
+{ "name": "ironwake", "private": true, "description": "The game is plain web files. This is only for the co-op server.", "scripts": { "start": "node server/coop.cjs" }, "dependencies": { "ws": "^8.23.4" } }

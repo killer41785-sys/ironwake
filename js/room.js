@@ -1,0 +1,105 @@
+/* One co-op game: the players, the lobby, and the world they fight in. No graphics and no network code in here; the server (server/coop.cjs) feeds it messages.
+   say(pid, text) sends one player a message. Players only ever send wishes (steer, aim, fire, lock, build): what happens is worked out here.
+   To the players: lobby, full (the whole world, when they come in), s (20 times a second: where ships are, what happened, new and lost shells), me (10 times a second: their own guns, locks and stores), sv (answer to building at sea), over. */
+(function (G) {
+'use strict';
+const IW = G.IW, { World, Ship, clamp } = IW, DT = 1 / 60, MAXP = 4, MAXFOE = 8, MAXCODE = 220000, MAXB = 12000;
+const STATES = ['idle', 'ready', 'loading', 'spin', 'turning', 'range', 'arc', 'masked', 'hot', 'empty', 'dead', 'wait'];
+const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, r4 = v => Math.round(v * 1e4) / 1e4, fin = (v, a, b, d = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;
+const clean = (s, n) => String(s === undefined || s === null ? '' : s).replace(/[\u0000-\u001f\u007f<>&"]/g, '').trim().slice(0, n);
+const SEAS = [.25, 1, 1.8, 2.8], RANGES = [600, 1200, 2000, 3000], SKILLS = [1.8, 1, .5];
+function readShip(code) { // a ship code from a player -> {d, cost} or {no}
+  if (typeof code !== 'string' || code.length > MAXCODE) return { no: 'That ship is too big for co-op.' }; let d; try { d = IW.unpack(code); } catch (e) { return { no: 'That ship code is damaged.' }; }
+  if (d.blocks.length > MAXB) return { no: 'That ship is too big for co-op.' }; if (!d.blocks.some(b => b.t === 10)) return { no: 'Your ship needs a command bridge.' };
+  const r = IW.report(d.blocks.map(b => ({ ...b }))); if (r.waterline === null) return { no: 'Your ship is too heavy to float.' }; d.name = clean(d.name, 40) || 'Ship'; return { d, cost: Math.round(r.cost), guns: r.guns.length, mass: Math.round(r.mass / 1000) };
+}
+class Room {
+  constructor(code, say) { this.code = code; this.say = say; this.P = new Map(); this.next = 1; this.set = { mode: 'battle', foe: { 'Longbow destroyer': 1 }, sea: 1, range: 1200, skill: 1 }; this.W = null; this.acc = 0; }
+  /* ---------- coming and going ---------- */
+  join(key, name) { // key = the player's secret, so a dropped connection gets its place back
+    let p = [...this.P.values()].find(q => q.key === key); if (p) p.on = true; else { if ([...this.P.values()].length >= MAXP) { const idle = [...this.P.values()].find(q => !q.on && !(q.ship && !q.ship.dead && this.W)); if (!idle) return { no: 'That game is full.' }; this.P.delete(idle.id); } p = { id: this.next++, key, name: '', on: true, code: null, ship: null, inp: null, look: 0, pick: null }; this.P.set(p.id, p); }
+    p.name = clean(name, 20) || 'Player ' + p.id; this.host = this.on()[0]; return { p };
+  }
+  leave(id) { const p = this.P.get(id); if (!p) return; p.on = false; if (p.ship) p.ship.ctrl.fire = false; if (this.host === p) this.host = this.on()[0] || p; if (!this.W) this.P.delete(id); this.lobby(); }
+  on() { return [...this.P.values()].filter(p => p.on); }
+  all(m) { const t = JSON.stringify(m); for (const p of this.on()) this.say(p.id, t); }
+  to(p, m) { if (p.on) this.say(p.id, JSON.stringify(m)); }
+  lobby() { for (const p of this.on()) this.to(p, { t: 'lobby', code: this.code, you: p.id, host: this.host ? this.host.id : 0, on: !!this.W, set: this.set, left: this.W && this.sv ? this.sv.mats : 0, P: [...this.P.values()].map(q => ({ id: q.id, n: q.name, on: q.on, ship: q.pick ? q.pick.d.name : '', cost: q.pick ? q.pick.cost : 0, sea: !!(this.W && q.ship && !q.ship.dead) })) }); }
+  /* ---------- messages ---------- */
+  hear(id, m) {
+    const p = this.P.get(id); if (!p || !m || typeof m !== 'object') return; const s = p.ship, live = this.W && s && !s.dead && !s.gone;
+    if (m.t === 'i') { if (!live) return; p.look = 0; p.inp = { th: fin(m.th, -1, 1), ru: fin(m.ru, -1, 1), fire: !!m.f, crew: !!m.c, grp: fin(m.g, 0, 2) | 0, aim: Array.isArray(m.a) && m.a.length === 3 && m.a.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e6) ? m.a : null, tg: fin(m.tg, 0, 1e9) | 0 }; return; }
+    if (m.t === 'ship') { const q = readShip(m.d); if (q.no) { p.pick = null; this.to(p, { t: 'no', m: q.no }); } else p.pick = q; return this.lobby(); }
+    if (m.t === 'name') { p.name = clean(m.n, 20) || p.name; return this.lobby(); }
+    if (m.t === 'set' && p === this.host && !this.W) { const o = m.o || {}, S = this.set; if (o.mode === 'battle' || o.mode === 'survival') S.mode = o.mode; if (SEAS.includes(o.sea)) S.sea = o.sea; if (RANGES.includes(o.range)) S.range = o.range; if (SKILLS.includes(o.skill)) S.skill = o.skill; if (o.foe && typeof o.foe === 'object') { const f = {}; let n = 0; for (const k of IW.STOCK) { const c = Math.min(MAXFOE - n, fin(o.foe[k], 0, MAXFOE) | 0); if (c > 0) { f[k] = c; n += c; } } S.foe = f; } return this.lobby(); }
+    if (m.t === 'go') { if (this.W) { const no = this.launch(p); if (no) this.to(p, { t: 'no', m: no }); return; } if (p !== this.host) return this.to(p, { t: 'no', m: 'Only ' + this.host.name + ' can start.' }); const no = this.start(); if (no) this.to(p, { t: 'no', m: no }); return; }
+    if (m.t === 'end' && p === this.host && this.W) return this.finish('end');
+    if (!live) return;
+    if (m.t === 'lock') { const e = this.W.ships.find(q => q.id === m.id && q.team !== s.team); if (e) { const no = s.lockOn(e); if (no) this.to(p, { t: 'no', m: no }); } }
+    else if (m.t === 'free') { s.lock = null; s.free = 0; } else if (m.t === 'fc') { s.fc = IW.fcOf(m.f); s.free = 1; s.pickTargets(); }
+    else if (m.t === 'sv' && this.sv) this.atSea(p, s, m);
+  }
+  atSea(p, s, m) { // building, mending and making stores in survival
+    const V = this.sv, set = new Set((Array.isArray(m.i) ? m.i : []).slice(0, 4000).filter(i => Number.isInteger(i) && i >= 0 && i < s.b.length)); let r = null; this.drain();
+    if (m.op === 'build' && typeof m.d === 'string' && m.d.length < 60000) { let L; try { L = IW.unpack(m.d).blocks; } catch (e) { r = { no: 'That did not arrive in one piece.' }; } if (L) r = s.b.length + L.length > MAXB ? { no: 'The ship is too big for co-op.' } : V.build(L, s); }
+    else if (m.op === 'scrap') r = V.scrap(set, s); else if (m.op === 'patch') r = V.patch(set, s); else if (m.op === 'mend') r = V.mendAll(s); else if (m.op === 'ammo' || m.op === 'fuel') r = V.make(m.op, 1, s);
+    else if (m.op === 'dye') { const c = fin(m.c, 0, IW.PAINTS.length - 1) | 0, L = [...set].filter(i => s.b[i].alive); for (const i of L) s.b[i].c = c; this.ev.push({ k: 'dye', ship$: s.id, L, c }); return; }
+    if (r) { this.to(p, { t: 'sv', op: m.op, r }); this.told = 0; }
+  }
+  /* ---------- a game ---------- */
+  start() {
+    const S = this.set, L = this.on(); if (L.some(p => !p.pick)) return 'Waiting for ' + L.filter(p => !p.pick).map(p => p.name).join(', ') + ' to choose a ship.'; const foes = Object.entries(S.foe).flatMap(([n, c]) => Array(c).fill(n)); if (S.mode === 'battle' && !foes.length) return 'Add at least one enemy.';
+    if (S.mode === 'survival') { const big = L.find(p => p.pick.cost > IW.START); if (big) return big.name + "'s ship costs " + big.pick.cost + ' materials. Survival starts with ' + IW.START + ' each.'; }
+    this.W = new World({ sea: S.sea, skill: S.mode === 'battle' ? S.skill : 1.6 }); this.ev = []; this.seen = new Map(); this.fly = new Map(); this.wait = 0; this.tk = 0; this.told = 0; this.acc = 0; this.sv = null; this.sums = new Map(); for (const [id, p] of this.P) { p.ship = null; p.inp = null; if (!p.on) this.P.delete(id); }
+    if (S.mode === 'survival') this.sv = new IW.Survival(this.W, null, 0); L.forEach(p => this.launch(p, true));
+    if (S.mode === 'battle') { let x = 0, side = 1; foes.forEach((n, i) => { const d = IW.stock(n), w = 34 + d.blocks.length * .009; if (i) { x += w; side = -side; } this.W.add(d, { team: 1, x: side * x + (Math.random() - .5) * S.range * .3, z: S.range + Math.abs(x) * .3, heading: Math.PI * .8 }); }); }
+    for (const s of this.W.ships) this.note(s); for (const p of L) this.full(p); this.lobby(); return '';
+  }
+  launch(p, first) { // put a player's ship to sea: at the start, when joining a survival game, or again after losing a ship
+    if (p.ship && !p.ship.dead) return 'You are already at sea.'; if (!p.pick) return 'Choose a ship first.'; const V = this.sv; if (!first) { if (!V) return 'You can join when this battle is over.'; if (!V.up().length) return 'This run is over.'; }
+    const cost = p.pick.cost; if (V) { if (first || !p.paid) { if (cost > IW.START) return 'That ship costs ' + cost + ' materials. You start with ' + IW.START + '.'; V.mats += IW.START - cost; } else { if (cost > V.mats) return 'A new ' + p.pick.d.name + ' costs ' + cost + ' materials. The team has ' + V.mats + '.'; V.mats -= cost; } p.paid = true; }
+    const n = [...this.P.values()].indexOf(p), a = V && !first ? V.up()[0] : null, o = a ? { x: a.pos[0] + a.R[0] * 70, z: a.pos[2] + a.R[6] * 70, heading: Math.atan2(a.R[2], a.R[8]) } : { x: (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 62, z: -Math.ceil(n / 2) * 18, heading: .5 };
+    this.drain(); if (p.ship && !p.ship.gone && V) { V.breakUp(p.ship); this.drain(); } const s = this.W.add(p.pick.d, { team: 0, player: true, ...o }); s.own = p.id; for (let i = 0; i < 90; i++) s.forces(DT); p.ship = s; p.inp = null; if (V) V.join(s); if (!first) { this.full(p); this.note(s, true); this.lobby(); } return '';
+  }
+  pack(s) { // everything about one ship, as it is now
+    const off = [], cut = [], hp = [], lit = (s.fires || []).map(f => f.i); s.b.forEach((b, i) => { if (!b.alive) { off.push(i); if (b.off) cut.push(i); } else if (b.hp < IW.T[b.t].hp) hp.push(i, Math.ceil(b.hp)); });
+    return { id: s.id, n: s.name, tm: s.team, own: s.own || 0, d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit, wl: s.wl0, dead: s.dead ? s.why : 0, n0: s.n0, x: s.pos.map(r2), q: s.q.map(r4) };
+  }
+  note(s, tell) { this.seen.set(s.id, { b: s.b, lr: s.lastRebuild, hp: s.b.map(b => Math.ceil(b.hp)), n: 0, f: '' }); if (tell) this.ev.push({ k: 'ship', S: this.pack(s) }); }
+  full(p) { this.drain(); this.to(p, { t: 'full', time: r3(this.W.time), sea: this.W.sea, mode: this.set.mode, me: p.id, S: this.W.ships.map(s => this.pack(s)), sh: this.W.shells.filter(s => this.fly.has(s.id)).map(s => this.shell(s)), loot: this.loot(), who: [...this.P.values()].map(q => [q.id, q.name]) }); }
+  shell(s) { return [s.id, ...s.p.map(r2), ...s.v.map(v => Math.round(v * 10) / 10), Math.round(s.g.cal), +s.g.k.toPrecision(3), s.g.ra || 0]; }
+  loot() { return this.sv ? this.sv.loot.map(l => [r2(l.p[0]), r2(l.p[2]), r2(l.v[0]), r2(l.v[1]), l.val, r2(l.r)]) : null; }
+  drain() { // turn what happened in the world into something that can be sent
+    const W = this.W; for (const s of W.ships) { const q = this.seen.get(s.id); if (!q || q.b !== s.b) this.note(s, true); else if (q.lr !== s.lastRebuild) { q.lr = s.lastRebuild; q.rb = 1; } }
+    for (const e of W.events) { const o = {}; for (const k in e) { const v = e[k]; if (v instanceof Ship) o[k + '$'] = v.id; else if (k === 'g') o.g = v.bi; else if (k === 'sh' || v === undefined || v === null) continue; else if (k === 'blocks') { if (e.k === 'loose') o.L = v.map(b => b.i); } else o[k] = Array.isArray(v) ? v.map(r2) : typeof v === 'number' && !Number.isInteger(v) ? r3(v) : v; } this.ev.push(o); }
+    W.events.length = 0; for (const s of W.ships) { const q = this.seen.get(s.id); if (q.rb) { q.rb = 0; q.n++; this.ev.push({ k: 'rb', ship$: s.id }); } }
+  }
+  tick(dt) { // dt = real seconds since the last call
+    if (!this.W) return; if (!this.on().length) return; this.acc = Math.min(.12, this.acc + dt); while (this.acc >= DT && this.W) { this.acc -= DT; this.step(); }
+  }
+  step() {
+    const W = this.W; for (const p of this.P.values()) { const s = p.ship; if (!s || s.dead || s.gone) continue; const c = s.ctrl, i = p.inp; if (++p.look > 120 && i) i.fire = false; if (!p.on || !i || i.crew) { s.think(DT); if (p.on || !i) { c.throttle = i ? i.th : 0; c.rudder = i ? i.ru : 0; if (!i) c.fire = false; } c.group = i ? i.grp : 0; continue; }
+      c.throttle = i.th; c.rudder = i.ru; c.group = i.grp; c.fire = i.fire; const e = i.tg ? W.ships.find(q => q.id === i.tg) : null; c.aim = i.aim ? e ? i.aim.map((v, k) => v + e.pos[k]) : i.aim : null; c.aimVel = e && s.fcs ? e.vel : null; }
+    W.step(DT); if (++this.tk % 3 === 0) this.send(); this.judge();
+  }
+  send() {
+    const W = this.W, slow = this.tk % 30 === 0; this.drain(); const sh = [], sx = [], now = new Set(); for (const s of W.shells) { now.add(s.id); const k = (s.bounced ? 1 : 0) + (s.skipd ? 2 : 0) + (s.wet ? 4 : 0) + (s.pl || 0) * 8; if (this.fly.get(s.id) !== k) { this.fly.set(s.id, k); sh.push(this.shell(s)); } } for (const id of this.fly.keys()) if (!now.has(id)) { this.fly.delete(id); sx.push(id); }
+    const S = W.ships.map(s => [s.id, ...s.pos.map(r2), ...s.q.map(r4), ...s.vel.map(r2), r2(s.thr), this.seen.get(s.id).n, s.turrets.map(t => r3(t.yaw)), s.guns.flatMap(g => [Math.round(g.yaw * 1000), Math.round(g.pitch * 1000)])]), m = { t: 's', at: r3(W.time), S }; if (this.ev.length) m.ev = this.ev; if (sh.length) m.sh = sh; if (sx.length) m.sx = sx; this.ev = [];
+    if (slow) { const H = [], F = []; for (const s of W.ships) { const q = this.seen.get(s.id), L = []; s.b.forEach((b, i) => { const h = Math.ceil(b.hp); if (b.alive && h !== q.hp[i]) { L.push(i, h); q.hp[i] = h; } }); if (L.length) H.push([s.id, L]); const f = (s.fires || []).map(f => f.i).join(); if (f !== q.f) { q.f = f; F.push([s.id, f ? f.split(',').map(Number) : []]); } } if (H.length) m.H = H; if (F.length) m.F = F; if (this.sv) m.loot = this.loot(); }
+    this.all(m); if (this.tk % 6 === 0) for (const p of this.on()) if (p.ship && !p.ship.gone) this.to(p, this.own(p.ship));
+  }
+  own(s) { // what only this player needs: guns, locks, water, stores
+    const L = s.lock, V = this.sv; return { t: 'me', at: r3(this.W.time), id: s.id, G: s.guns.map(g => [STATES.indexOf(g.state), r2(g.cd), Math.floor(g.left), Math.round(g.temp), g.k, r2(g.spin), g.short ? 1 : 0, r2(g.tof || 0), g.tg || 0, Math.floor(g.max)]), con: [...s.con.values()].map(c => [c.s.id, Math.round(c.dist), r4(c.err), c.by]), L: L ? [L.s.id, r2(L.p), r4(L.err), L.blind ? 1 : 0, L.by || []] : 0, K: [...s.locks.values()].map(q => [q.s.id, r2(q.p)]),
+      det: [s.det.power, s.det.gunsWith, r2(s.det.lockTime)], w: s.comps.map(c => Math.round(c.water)), am: Math.round(s.ammo), fu: Math.round(s.fuel), fi: s.fired || 0, hi: s.hits || 0, fr: s.free, sv: V ? [V.mats, V.beaten, V.got] : 0 };
+  }
+  judge() {
+    const W = this.W, mine = W.ships.filter(s => s.own), foes = W.ships.filter(s => s.team), lose = !mine.some(s => !s.dead), win = !this.sv && foes.length && foes.every(s => s.dead); if (!win && !lose) { this.wait = 0; return; } if ((this.wait += DT) > 6) this.finish(win ? 'win' : 'lose');
+  }
+  finish(how) {
+    const W = this.W; if (!W) return; const foes = W.ships.filter(s => s.team), V = this.sv; this.send(); this.all({ t: 'over', how, mode: this.set.mode, secs: Math.round(W.time), beaten: V ? V.beaten : foes.filter(s => s.dead).length, foes: foes.length, got: V ? V.got : 0, P: [...this.P.values()].filter(p => p.ship).map(p => ({ n: p.name, ship: p.ship.name, fired: p.ship.fired || 0, hits: p.ship.hits || 0, hull: Math.round(p.ship.nAlive / p.ship.n0 * 100), dead: p.ship.dead ? p.ship.why : '' })) });
+    this.W = this.sv = null; for (const [id, p] of this.P) { p.ship = null; p.inp = null; p.paid = false; if (!p.on) this.P.delete(id); } this.lobby();
+  }
+}
+Object.assign(IW, { Room, STATES, readShip, MAXP, MAXFOE, cleanName: clean });
+if (typeof module !== 'undefined') module.exports = IW;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
