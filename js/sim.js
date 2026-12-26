@@ -1,0 +1,592 @@
+/* Ironwake simulation core. No graphics in here: it runs in the page and in plain Node.
+   Units are metres, kilograms, seconds. One block is a 1 m cube. Ship forward is +z, up is +y, port is +x. */
+(function (G) {
+'use strict';
+const IW = G.IW = G.IW || {};
+const GRAV = 9.81, RHO = 1025, AIR = 1.22;
+
+/* ---------- grid ---------- */
+const GX = 31, GY = 26, GZ = 91, OX = 15, OZ = 45, NCELL = GX * GY * GZ;
+const inGrid = (x, y, z) => x >= -OX && x <= OX && y >= 0 && y < GY && z >= -OZ && z <= OZ;
+const cid = (x, y, z) => (x + OX) + y * GX + (z + OZ) * GX * GY;
+// 0 forward, 1 port, 2 aft, 3 starboard, 4 up, 5 down
+const DIRS = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0], [0, 1, 0], [0, -1, 0]];
+// a wedge is solid toward two neighbouring directions and sloped away from both
+const WEDGES = [[0, 1], [1, 2], [2, 3], [3, 0], [0, 5], [1, 5], [2, 5], [3, 5], [0, 4], [1, 4], [2, 4], [3, 4]];
+const wedgeRot = (a, b) => WEDGES.findIndex(w => (w[0] === a && w[1] === b) || (w[0] === b && w[1] === a));
+
+/* ---------- block catalogue ---------- */
+const T = {};
+const def = (id, key, name, cat, mass, armor, hp, cost, desc, o) => { T[id] = T[key] = Object.assign({ id, key, name, cat, mass, armor, hp, cost, desc, vol: 1, rots: 1 }, o); };
+def(1, 'wood', 'Timber', 'Hull', 250, 15, 45, 2, 'Light and floats well. Stops very little.');
+def(2, 'alloy', 'Light alloy', 'Hull', 300, 40, 75, 6, 'Good for fast boats and upper works.');
+def(3, 'steel', 'Hull steel', 'Hull', 800, 100, 140, 10, 'A 100 mm plate. The standard hull block.');
+def(4, 'armor', 'Heavy armour', 'Hull', 2400, 300, 400, 30, 'A 300 mm plate. Very heavy, so save it for belts and turrets.');
+def(5, 'woodW', 'Timber slope', 'Hull', 125, 15, 30, 1, 'Half block with a sloped face.', { wedge: 1, vol: .5, rots: 12 });
+def(6, 'alloyW', 'Alloy slope', 'Hull', 150, 40, 50, 3, 'Half block with a sloped face.', { wedge: 1, vol: .5, rots: 12 });
+def(7, 'steelW', 'Steel slope', 'Hull', 400, 100, 95, 6, 'Slopes cut drag at the bow and make shells glance off.', { wedge: 1, vol: .5, rots: 12 });
+def(8, 'armorW', 'Armour slope', 'Hull', 1200, 300, 280, 18, 'Sloped 300 mm plate. Shallow hits ricochet.', { wedge: 1, vol: .5, rots: 12 });
+def(9, 'cork', 'Cork float', 'Hull', 120, 4, 25, 3, 'Keeps its buoyancy even after the hull is holed.');
+def(17, 'cabin', 'Deckhouse', 'Hull', 200, 20, 50, 3, 'Light superstructure with portholes.');
+def(18, 'mast', 'Mast', 'Hull', 90, 5, 25, 1, 'Thin mast section. For looks.', { vol: 0, thin: 1 });
+
+def(10, 'bridge', 'Command bridge', 'Machinery', 1500, 120, 800, 50, 'The ship is lost if every bridge is destroyed. Armour it.', { rots: 4 });
+def(11, 'engine', 'Diesel engine', 'Machinery', 4000, 30, 120, 60, '1 MW each. Needs fuel tanks and funnels to run at full power.');
+def(12, 'fuel', 'Fuel tank', 'Machinery', 900, 15, 55, 12, 'One tank feeds 4 engines. Explodes when destroyed.');
+def(13, 'funnel', 'Funnel', 'Machinery', 400, 15, 60, 10, 'One funnel clears exhaust for 4 engines. Without one, engines run at 60%.');
+def(14, 'prop', 'Propeller', 'Machinery', 1500, 30, 110, 40, 'Turns up to 2.5 MW into thrust. Must be underwater. The arrow shows the push.', { rots: 4, vol: .4 });
+def(15, 'rudder', 'Rudder', 'Machinery', 800, 20, 80, 20, 'Steers using water flow, so it works best far aft and near a propeller.', { vol: .2, thin: 1 });
+def(16, 'pump', 'Bilge pump', 'Machinery', 900, 15, 60, 20, 'Pumps 0.4 m³ of flood water a second while the engines run.');
+
+def(20, 'breech', 'Firing piece', 'Guns', 1000, 60, 170, 80, 'The heart of a gun. Sets calibre, charge and shell. Put barrels in front of it.', { rots: 4, gun: 1 });
+def(21, 'barrel', 'Barrel', 'Guns', 60, 40, 130, 15, '1 m of barrel. Longer means faster, flatter, more accurate shells.', { gunBarrel: 1, vol: 0, thin: 1, rots: 4 });
+def(22, 'brake', 'Muzzle brake', 'Guns', 120, 40, 110, 25, 'Goes on the end of the barrel. Cuts recoil by 40%.', { gunBarrel: 1, vol: 0, thin: 1, rots: 4 });
+def(23, 'loader', 'Autoloader', 'Guns', 1500, 20, 80, 50, 'Each one speeds up reloading. Big shells need several.', { gun: 1 });
+def(24, 'ammo', 'Ammo rack', 'Guns', 4500, 20, 70, 30, 'Holds 4 tonnes of shells and powder. Detonates when destroyed.', { gun: 1 });
+def(25, 'vent', 'Cooling vent', 'Guns', 500, 15, 60, 25, 'Sheds barrel heat. Works at 40% if no face is open to the air.', { gun: 1 });
+def(26, 'recoil', 'Recoil buffer', 'Guns', 1200, 30, 110, 30, 'Absorbs kick so the gun stays on target between shots.', { gun: 1 });
+def(27, 'fcs', 'Rangefinder', 'Guns', 800, 20, 60, 70, 'Tightens the gun it touches, and leads moving targets for the whole ship.', { gun: 1 });
+def(28, 'ringS', 'Turret ring 3×3', 'Guns', 2000, 80, 220, 40, 'Everything resting on it within 3×3 turns with it.', { ring: 1 });
+def(29, 'ringM', 'Turret ring 5×5', 'Guns', 5000, 120, 380, 90, 'Everything resting on it within 5×5 turns with it.', { ring: 2 });
+def(30, 'ringL', 'Turret ring 7×7', 'Guns', 9000, 160, 650, 180, 'Everything resting on it within 7×7 turns with it.', { ring: 3 });
+/* Detection. rng = how far it sees an average ship (m), err = how far off its fix is (metres per metre of range), load = computing it needs */
+const D = 'Detection';
+def(31, 'look', 'Lookout post', D, 400, 15, 60, 40, 'Sailors with binoculars. Sees 1.8 km in good weather. A rough fix, but it needs little computing.', { sens: 1, load: 2 });
+def(32, 'radar', 'Search radar', D, 1800, 15, 90, 220, 'Sees 4.5 km all round. A fair fix. Heavy seas shorten its range. Put it up high.', { sens: 1, load: 8 });
+def(33, 'track', 'Tracking radar', D, 2200, 20, 90, 380, 'Follows ships out to 3 km with the best fix of all. Needs a lot of computing.', { sens: 1, load: 12 });
+def(34, 'ir', 'Thermal sight', D, 700, 15, 70, 160, 'Sees heat out to 2.2 km. Works better on ships with running engines and hot guns. A fair fix.', { sens: 1, load: 4 });
+def(35, 'sonar', 'Sonar', D, 1500, 40, 120, 140, 'Goes below the waterline. Hears ships within 1.4 km, fast ones from farther away. A poor fix.', { sens: 1, load: 5 });
+def(36, 'gcomp', 'Gun computer', D, 600, 20, 70, 90, 'Attach it to a gun. Only guns with one can follow the ship you have locked on to.', { gun: 1, load: 2 });
+def(37, 'central', 'Central computer', D, 3000, 30, 140, 300, 'Needed to lock on. Gives 20 computing power. Keep it behind armour.');
+def(38, 'bank', 'Processor bank', D, 1200, 20, 80, 120, 'Adds 10 computing power when joined to a central computer.');
+const SENS = { 31: { n: 'Lookouts', rng: 1800, err: .018 }, 32: { n: 'Search radar', rng: 4500, err: .012 }, 33: { n: 'Tracking radar', rng: 3000, err: .005 }, 34: { n: 'Thermal sight', rng: 2200, err: .012 }, 35: { n: 'Sonar', rng: 1400, err: .035 } };
+const EYES = { rng: 1600, err: .022 }; // every bridge has a pair of eyes: enough to see a ship, never enough to lock on
+const RING = { 1: { rate: 50, cap: 18e3 }, 2: { rate: 30, cap: 75e3 }, 3: { rate: 15, cap: 330e3 } };
+const SHELLS = [
+  { key: 'AP', name: 'Armour piercing', m: 1, tnt: 0, pen: 1, desc: 'Solid shot. Best penetration, no explosion.' },
+  { key: 'APHE', name: 'AP explosive', m: .95, tnt: .035, pen: .86, desc: 'Punches in, then bursts inside the hull.' },
+  { key: 'HE', name: 'High explosive', m: .85, tnt: .15, pen: .22, desc: 'Bursts on contact. Wrecks light structure, weak against armour.' },
+  { key: 'HEAT', name: 'Shaped charge', m: .75, tnt: .05, pen: .2, desc: 'A jet that ignores range. Beaten by gaps between plates.' }];
+const PAINTS = [null, '#6f7a80', '#3f4a50', '#9aa39c', '#7c2f27', '#2e4a57', '#5f6242', '#c9c4b4', '#1f2326'];
+
+const blockMass = b => {
+  const t = T[b.t], c = (b.cal || 100) / 1000;
+  if (b.t === 20) return t.mass + 40000 * c * c;
+  if (t.gunBarrel) return t.mass + 13800 * c * c;
+  return t.mass;
+};
+
+/* ---------- gun maths ---------- */
+const penOf = (g, v) => v * Math.sqrt(g.m) / (2400 * Math.sqrt(g.cal / 100)) * 100 * SHELLS[g.sh].pen; // Krupp formula, mm
+function gunStats(p) {
+  const cal = p.cal / 1000, S = SHELLS[p.sh], A = Math.PI * cal * cal / 4;
+  const m = 13 * Math.pow(p.cal / 100, 3) * S.m, mp = .35 * p.ch * 13 * Math.pow(p.cal / 100, 3);
+  const L = Math.max(.5, p.n), Vc = mp / 700;
+  const eff = 1 - Math.pow(Vc / (Vc + A * L), .25);            // gas expands down the bore
+  const v0 = Math.sqrt(2 * mp * 4e6 * eff / (m + mp / 3));
+  const g = { cal: p.cal, sh: p.sh, n: p.n, m, mp, v0, k: .5 * AIR * .3 * A / m, A };
+  g.impulse = (m * v0 + mp * 1300) * (p.brake ? .6 : 1);
+  g.reload = Math.max(.12, 3 * Math.pow(p.cal / 100, 1.6) * (.75 + .25 * p.ch) / (1 + .6 * p.load * Math.min(1, 120 / p.cal)));
+  g.rounds = Math.max(3, Math.floor((400 + 4000 * p.ammo) / (m + mp)));
+  g.heat = 42 * p.ch * Math.pow(p.cal / 120, .55) * Math.sqrt(5 / (p.n + 3));
+  g.coolK = (.012 + .02 * p.vent) * Math.pow(120 / p.cal, .3);
+  g.buffer = 9e3 + 9e4 * p.recoil;
+  g.kick = 2.2 * g.impulse / (g.impulse * .35 + g.buffer);       // extra spread per shot, mrad
+  const cals = p.n * 1000 / p.cal;
+  g.spread = (1.1 + 26 / (cals + 6)) / (1 + .35 * Math.min(4, p.fcs));
+  g.pen = penOf(g, v0); g.tnt = m * S.tnt;
+  if (p.sh === 3) g.pen = 4.4 * p.cal;
+  const t1 = rangeTable(g); g.v1k = t1.v1k; g.pen1k = p.sh === 3 ? g.pen : penOf(g, t1.v1k); g.maxRange = t1.r[t1.r.length - 1];
+  const dT = g.heat / g.reload / g.coolK; g.steady = 20 + dT;     // temperature if you hold the trigger
+  return g;
+}
+const RT = new Map();
+function rangeTable(g) {
+  const key = Math.round(g.v0) + '|' + Math.round(g.k * 1e8);
+  let t = RT.get(key); if (t) return t;
+  t = { e: [], r: [], t: [], v1k: g.v0 };
+  const DT = 1 / 60; let last = 0;
+  for (let i = 0; i < 34; i++) {
+    const e = i === 0 ? 0 : .0012 * Math.pow(1.2, i); if (e > .62) break;
+    let x = 0, y = 0, vx = g.v0 * Math.cos(e), vy = g.v0 * Math.sin(e), tt = 0, py = 0, px = 0;
+    if (e > 0) do {
+      const v = Math.hypot(vx, vy), a = g.k * v; vx -= vx * a * DT; vy -= vy * a * DT + GRAV * DT;
+      px = x; py = y; x += vx * DT; y += vy * DT; tt += DT;
+      if (px < 1000 && x >= 1000) t.v1k = Math.hypot(vx, vy);
+    } while (y > 0 && tt < 90);
+    const f = e > 0 && py > y ? py / (py - y) : 1, r = e > 0 ? px + (x - px) * f : 0;
+    if (i && r <= last) break; last = r;
+    t.e.push(e); t.r.push(r); t.t.push(Math.max(0, tt - DT * (1 - f)));
+  }
+  if (RT.size > 400) RT.clear();
+  RT.set(key, t); return t;
+}
+function elevFor(g, R) {
+  const t = rangeTable(g), n = t.r.length; if (R >= t.r[n - 1]) return null;
+  let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; t.r[m] <= R ? a = m : b = m; }
+  const f = (R - t.r[a]) / (t.r[b] - t.r[a]);
+  return { e: t.e[a] + (t.e[b] - t.e[a]) * f, t: t.t[a] + (t.t[b] - t.t[a]) * f };
+}
+
+/* ---------- layout analysis, shared by the shipyard and by live ships ---------- */
+const N6 = DIRS;
+function makeGrid(blocks) { const g = new Int32Array(NCELL).fill(-1); blocks.forEach((b, i) => { if (b.alive !== false) g[cid(b.x, b.y, b.z)] = i; }); return g; }
+const at = (grid, x, y, z) => inGrid(x, y, z) ? grid[cid(x, y, z)] : -1;
+
+function findTurrets(blocks, grid) {
+  for (const b of blocks) b.grp = -1;
+  const out = [], rings = blocks.map((b, i) => i).filter(i => T[blocks[i].t].ring).sort((a, b) => blocks[a].y - blocks[b].y);
+  for (const ri of rings) {
+    const r = blocks[ri]; if (r.grp >= 0) continue;
+    const R = T[r.t].ring, id = out.length, members = [], st = [[r.x, r.y + 1, r.z]];
+    while (st.length) {
+      const [x, y, z] = st.pop(); if (y <= r.y) continue;
+      const i = at(grid, x, y, z); if (i < 0) continue; const b = blocks[i]; if (b.grp >= 0) continue;
+      const inside = Math.abs(x - r.x) <= R && Math.abs(z - r.z) <= R;
+      if (!inside && !T[b.t].gunBarrel) continue;
+      b.grp = id; members.push(i); for (const d of N6) st.push([x + d[0], y + d[1], z + d[2]]);
+    }
+    out.push({ ring: ri, members, x: r.x, z: r.z, y: r.y, R, yaw: 0, want: 0 });
+  }
+  return out;
+}
+function findGuns(blocks, grid, turrets) {
+  const guns = [], seen = new Map();
+  const linked = (a, b) => { // same frame, or through the turret ring
+    if (a.grp === b.grp) return true;
+    const up = a.grp >= 0 ? a : b, lo = a.grp >= 0 ? b : a;
+    return lo.grp < 0 && !!T[lo.t].ring && blocks[turrets[up.grp].ring] === lo;
+  };
+  blocks.forEach((b, i) => {
+    if (b.t !== 20 || b.alive === false) return;
+    const d = DIRS[b.r & 3]; let n = 0, brake = false; const barrels = [];
+    for (let k = 1; k < 40; k++) {
+      const j = at(grid, b.x + d[0] * k, b.y, b.z + d[2] * k); if (j < 0) break;
+      const t = blocks[j].t; if (!T[t].gunBarrel || blocks[j].grp !== b.grp) break;
+      n++; barrels.push(j); blocks[j].cal = b.cal; blocks[j].r = b.r; if (t === 22) { brake = true; break; }
+    }
+    let c = seen.get(i);
+    if (!c) {
+      c = { breeches: 0, load: 0, ammo: 0, vent: 0, recoil: 0, fcs: 0, comp: 0, parts: [] };
+      const st = [i], vis = new Set(st);
+      while (st.length) {
+        const q = st.pop(), u = blocks[q]; c.parts.push(q);
+        if (u.t === 20) { c.breeches++; seen.set(q, c); }
+        else if (u.t === 23) c.load++; else if (u.t === 24) c.ammo++; else if (u.t === 26) c.recoil++; else if (u.t === 27) c.fcs++; else if (u.t === 36) c.comp++;
+        else if (u.t === 25) c.vent += N6.some(e => at(grid, u.x + e[0], u.y + e[1], u.z + e[2]) < 0) ? 1 : .4;
+        for (const e of N6) {
+          const j = at(grid, u.x + e[0], u.y + e[1], u.z + e[2]); if (j < 0 || vis.has(j)) continue;
+          const w = blocks[j]; if (!(T[w.t].gun || T[w.t].ring) || !linked(u, w)) continue; vis.add(j); st.push(j);
+        }
+      }
+    }
+    const s = c.breeches || 1;
+    guns.push({ bi: i, grp: b.grp, dir: b.r & 3, barrels, cluster: c, x: b.x, y: b.y, z: b.z,
+      p: { cal: b.cal, ch: b.ch, sh: b.sh, n, brake, load: c.load / s, ammo: c.ammo / s, vent: c.vent / s, recoil: c.recoil / s, fcs: c.fcs, comp: c.comp } });
+  });
+  for (const g of guns) { const c = g.cluster; let k = 0; for (const i of c.parts) if (blocks[i].t === 20) k++; const s = Math.max(1, k), p = g.p;
+    p.load = c.load / s; p.ammo = c.ammo / s; p.vent = c.vent / s; p.recoil = c.recoil / s; g.s = gunStats(p); }
+  return guns;
+}
+/* Air spaces. Water spreads sideways and upward from outside but never down, so an open-topped
+   hull still holds air until a wave comes over the side. */
+function findAir(blocks, grid) {
+  const comp = new Int16Array(NCELL).fill(-1);                    // -1 not visited, 0 outside, >0 compartment, -2 solid
+  let x0 = 99, x1 = -99, y1 = 0, z0 = 99, z1 = -99;
+  blocks.forEach(b => { if (b.alive === false) return; x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x); y1 = Math.max(y1, b.y); z0 = Math.min(z0, b.z); z1 = Math.max(z1, b.z);
+    if (b.grp < 0 && T[b.t].vol > .3) comp[cid(b.x, b.y, b.z)] = -2; });
+  const comps = []; if (x0 > x1) return { comp, comps };
+  const st = [], seed = (x, y, z) => { const c = cid(x, y, z); if (comp[c] === -1) { comp[c] = 0; st.push(x, y, z); } };
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { seed(x, y1, z); seed(x, 0, z); }
+  for (let y = 0; y <= y1; y++) { for (let x = x0; x <= x1; x++) { seed(x, y, z0); seed(x, y, z1); } for (let z = z0; z <= z1; z++) { seed(x0, y, z); seed(x1, y, z); } }
+  const inb = (x, y, z) => x >= x0 && x <= x1 && y >= 0 && y <= y1 && z >= z0 && z <= z1;
+  while (st.length) { const z = st.pop(), y = st.pop(), x = st.pop(); for (let d = 0; d < 5; d++) { const e = N6[d], a = x + e[0], b = y + e[1], c = z + e[2]; if (inb(a, b, c)) seed(a, b, c); } }
+  for (let z = z0; z <= z1; z++) for (let y = 0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (comp[cid(x, y, z)] !== -1) continue;
+    const id = comps.length + 1, c = { id, cells: [], tops: [], holes: [], water: 0, level: -1e9, cx: 0, cy: 0, cz: 0 }; const q = [x, y, z]; comp[cid(x, y, z)] = id;
+    while (q.length) { const c2 = q.pop(), b2 = q.pop(), a2 = q.pop(); c.cells.push([a2, b2, c2]);
+      for (const e of N6) { const a = a2 + e[0], b = b2 + e[1], d = c2 + e[2]; if (!inb(a, b, d)) continue; const k = cid(a, b, d);
+        if (comp[k] === -1) { comp[k] = id; q.push(a, b, d); } else if (comp[k] === 0) c.tops.push([a2, b2 + .5, c2]); } }
+    comps.push(c);
+  }
+  return { comp, comps };
+}
+function massProps(blocks) {
+  let m = 0, x = 0, y = 0, z = 0;
+  for (const b of blocks) { if (b.alive === false) continue; const w = b.m = blockMass(b); m += w; x += w * b.x; y += w * b.y; z += w * b.z; }
+  if (!m) return { m: 1, c: [0, 0, 0], I: [1, 1, 1] };
+  x /= m; y /= m; z /= m; let ix = 0, iy = 0, iz = 0;
+  for (const b of blocks) { if (b.alive === false) continue; const a = b.x - x, e = b.y - y, f = b.z - z, w = b.m; ix += w * (e * e + f * f + 1 / 6); iy += w * (a * a + f * f + 1 / 6); iz += w * (a * a + e * e + 1 / 6); }
+  return { m, c: [x, y, z], I: [ix, iy, iz] };
+}
+function powerOf(blocks) {
+  let e = 0, f = 0, u = 0, props = 0; for (const b of blocks) { if (b.alive === false) continue; if (b.t === 11) e++; else if (b.t === 12) f++; else if (b.t === 13) u++; else if (b.t === 14) props++; }
+  const fed = Math.min(e, f * 4), vented = Math.min(fed, u * 4);
+  return { engines: e, fuel: f, funnels: u, props, W: (vented + (fed - vented) * .6) * 1e6 };
+}
+/* What a ship can detect with, and how well its computers keep up. wl = waterline height on the grid. */
+function detectOf(blocks, grid, wl, guns) {
+  const d = { types: {}, blind: 0, dry: 0, need: 0, power: 0, central: 0, loose: 0, gcomp: 0, gunsWith: 0, guns: guns.length }, vis = new Set(), free = (b, e) => at(grid, b.x + e[0], b.y + e[1], b.z + e[2]) < 0;
+  blocks.forEach((b, i) => {
+    if (b.alive === false) return; const t = T[b.t];
+    if (t.sens) {
+      if (b.t === 35) { if (wl === null || b.y > wl - .5) { d.dry++; return; } } else if (DIRS.slice(0, 4).filter(e => free(b, e)).length < 2) { d.blind++; return; }
+      const q = d.types[b.t] || (d.types[b.t] = { n: 0, h: 0 }); q.n++; q.h = Math.max(q.h, b.y - (wl || 0)); d.need += t.load;
+    } else if (b.t === 36) { d.gcomp++; d.need += t.load; }
+    else if (b.t === 37) { d.central++; if (vis.has(i)) return; let p = 0; const st = [i]; vis.add(i); while (st.length) { const u = blocks[st.pop()]; p += u.t === 37 ? 20 : 10; for (const e of N6) { const j = at(grid, u.x + e[0], u.y + e[1], u.z + e[2]); if (j >= 0 && !vis.has(j) && (blocks[j].t === 37 || blocks[j].t === 38) && blocks[j].grp === u.grp) { vis.add(j); st.push(j); } } } d.power = Math.max(d.power, p); } // separate computers don't add up: the best one works, the others are spares
+  });
+  blocks.forEach((b, i) => { if (b.t === 38 && b.alive !== false && !vis.has(i)) d.loose++; });
+  d.gunsWith = guns.filter(g => g.p.comp).length; d.over = d.power ? d.need / d.power : 0;
+  d.mul = d.power ? clamp(Math.pow(Math.max(.01, d.over), .7), .5, 2.5) : 1.5; // too little computing makes the fix worse, plenty makes it better
+  d.lockTime = d.power ? clamp(1 + 2.5 * d.over, 1.2, 6) : 0; return d;
+}
+const typeErr = (t, n) => SENS[t].err / Math.sqrt(Math.min(4, n)); // more of the same sensor helps, up to four
+const typeRange = (t, q) => SENS[t].rng * (t === 35 ? 1 : clamp(.75 + .035 * q.h, .75, 1.35)); // height helps everything but sonar
+const joinErr = L => 1 / Math.sqrt(L.reduce((a, e) => a + 1 / (e * e), 0));
+/* Everything the shipyard shows about a design. */
+function report(blocks) {
+  const grid = makeGrid(blocks), turrets = findTurrets(blocks, grid), guns = findGuns(blocks, grid, turrets), air = findAir(blocks, grid), mp = massProps(blocks), pw = powerOf(blocks);
+  const layers = new Array(GY).fill(0), sx = new Array(GY).fill(0), sz = new Array(GY).fill(0); let cost = 0, airVol = 0;
+  const wid = Array.from({ length: GY }, () => []);
+  for (const b of blocks) { cost += T[b.t].cost; const v = T[b.t].vol; if (b.grp < 0) { layers[b.y] += v; sx[b.y] += v * b.x; sz[b.y] += v * b.z; if (v > .3) wid[b.y].push(b.x, v); } }
+  for (const c of air.comps) for (const [x, y, z] of c.cells) { layers[y]++; sx[y] += x; sz[y] += z; wid[y].push(x, 1); airVol++; }
+  let V = mp.m / RHO, acc = 0, wl = null, mx = 0, my = 0, mz = 0;
+  for (let y = 0; y < GY; y++) { if (acc + layers[y] >= V && layers[y]) { const f = (V - acc) / layers[y]; wl = y - .5 + f; mx += sx[y] * f; mz += sz[y] * f; my += layers[y] * f * (y - .5 + f / 2); break; } acc += layers[y]; mx += sx[y]; mz += sz[y]; my += layers[y] * y; }
+  const total = layers.reduce((a, b) => a + b, 0), r = { grid, turrets, guns, air, mass: mp.m, com: mp.c, power: pw, cost, airVol, waterline: wl, reserve: total * RHO / mp.m - 1, n: blocks.length };
+  if (wl !== null) {
+    r.cob = [mx / V, my / V, mz / V]; const L = Math.min(GY - 1, Math.max(0, Math.round(wl))); let I = 0, IL = 0; const w = wid[L]; for (const b of blocks) if (b.grp < 0 && b.y === L && T[b.t].vol > .3) IL += (b.z - r.cob[2]) ** 2; for (const c of air.comps) for (const p of c.cells) if (p[1] === L) IL += (p[2] - r.cob[2]) ** 2; for (let i = 0; i < w.length; i += 2) I += w[i + 1] * (w[i] * w[i] + 1 / 12);
+    r.gm = r.cob[1] + I / V - mp.c[1]; r.trim = Math.atan((mp.c[2] - r.cob[2]) / Math.max(1, IL / V)) * 57.3; r.list = Math.atan((mp.c[0] - r.cob[0]) / Math.max(.2, r.gm)) * 57.3;
+    let lo = 0, front = 0, side = new Set(), fr = new Set(); for (const b of blocks) if (b.grp < 0 && b.y - .5 < wl) { fr.add(b.x * 100 + b.y); }
+    front = fr.size; const P = Math.min(pw.W, pw.props * 2.5e6) * .65; r.speed = Math.cbrt(P / (.5 * RHO * (.27 * front + .5) + 1));
+  }
+  r.det = detectOf(blocks, grid, wl, guns); { const k = Object.entries(r.det.types); r.det.range = k.length ? Math.max(...k.map(([t, q]) => typeRange(t, q))) : 0; r.det.err = k.length ? joinErr(k.map(([t, q]) => typeErr(t, q.n))) * r.det.mul : 0;
+    const N = r.det.notes = []; if (!k.length) N.push('No working sensors. The crew only sees what is close.'); if (!r.det.central) N.push('No central computer, so it cannot lock on.'); else if (r.det.over > 1.05) N.push('The computers are overloaded, which spoils the fix. Add processor banks.'); if (r.det.loose) N.push('A processor bank is not joined to a central computer.');
+    if (r.det.blind) N.push('A sensor is boxed in. It needs at least two open sides.'); if (r.det.dry) N.push('Sonar only works below the waterline.'); if (guns.length && !r.det.gunsWith) N.push('No gun has a gun computer, so none will follow a lock.'); else if (r.det.gunsWith < guns.length) N.push((guns.length - r.det.gunsWith) + ' of ' + guns.length + ' guns have no gun computer.'); }
+  const W = r.warn = [];
+  if (!blocks.some(b => b.t === 10)) W.push('No command bridge. The ship cannot be launched without one.');
+  if (wl === null && blocks.length) W.push('Too heavy to float. Add hull volume or lighter blocks.');
+  else if (r.gm < .15 && blocks.length > 1) W.push('Top-heavy: it will roll over. Add beam, or put weight low.');
+  if (Math.abs(r.trim || 0) > 2.5) W.push('Weight is too far ' + (r.trim > 0 ? 'forward' : 'aft') + '. It will float nose-' + (r.trim > 0 ? 'down.' : 'up.'));
+  if (Math.abs(r.list || 0) > 3) W.push('Weight is off centre. It will lean to one side.');
+  if (!pw.props) W.push('No propeller.'); else if (!pw.engines) W.push('No engine to turn the propeller.');
+  if (pw.engines > pw.fuel * 4) W.push('Not enough fuel tanks for the engines.'); if (pw.engines > pw.funnels * 4) W.push('Not enough funnels. Some engines run at 60%.');
+  if (wl !== null) for (const b of blocks) if (b.t === 14 && b.y > wl) { W.push('A propeller is above the waterline.'); break; }
+  if (!blocks.some(b => b.t === 15)) W.push('No rudder. It will hardly turn.');
+  if (!guns.length) W.push('No guns.');
+  for (const g of guns) { if (!g.p.n) { W.push('A firing piece has no barrel in front of it.'); break; } } for (const g of guns) if (!g.p.ammo) { W.push('A gun has no ammo rack touching it.'); break; }
+  if (blocks.length && looseBlocks(blocks, grid, turrets).length) W.push('Some blocks are not attached to the ship. They will fall off.');
+  return r;
+}
+function looseBlocks(blocks, grid, turrets) { // everything not joined to the largest piece of the ship
+  const vis = new Uint8Array(blocks.length); let best = [], all = [];
+  for (let s = 0; s < blocks.length; s++) {
+    if (vis[s] || blocks[s].alive === false) continue; const part = [s], st = [s]; vis[s] = 1;
+    while (st.length) { const b = blocks[st.pop()]; for (const e of N6) { const j = at(grid, b.x + e[0], b.y + e[1], b.z + e[2]); if (j < 0 || vis[j]) continue; const c = blocks[j];
+      if (c.grp !== b.grp) { const up = c.grp >= 0 ? c : b, lo = c.grp >= 0 ? b : c; if (lo.grp >= 0 || blocks[turrets[up.grp].ring] !== lo) continue; } vis[j] = 1; st.push(j); part.push(j); } }
+    all.push(part); if (part.length > best.length) best = part;
+  }
+  return all.filter(p => p !== best).flat();
+}
+
+/* ---------- small maths ---------- */
+function qmat(q, m) { const [x, y, z, w] = q; m[0] = 1 - 2 * (y * y + z * z); m[1] = 2 * (x * y - z * w); m[2] = 2 * (x * z + y * w); m[3] = 2 * (x * y + z * w); m[4] = 1 - 2 * (x * x + z * z); m[5] = 2 * (y * z - x * w); m[6] = 2 * (x * z - y * w); m[7] = 2 * (y * z + x * w); m[8] = 1 - 2 * (x * x + y * y); }
+const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * Math.random()); };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
+
+/* ---------- sea ---------- */
+const WAVES = [[118, .52, .35, .3], [71, .3, -.55, 1.7], [37, .15, 1.1, 4.1], [19, .06, -1.5, 2.2]].map(([L, a, th, ph]) => { const k = 2 * Math.PI / L; return { kx: k * Math.sin(th), kz: k * Math.cos(th), a, w: Math.sqrt(GRAV * k), ph }; });
+
+/* ---------- ship ---------- */
+let nextId = 1;
+class Ship {
+  constructor(world, design, o = {}) {
+    this.world = world; this.id = nextId++; this.name = design.name; this.team = o.team || 0; this.isPlayer = !!o.player;
+    this.b = design.blocks.map(b => ({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r || 0, c: b.c || 0, cal: b.cal, ch: b.ch, sh: b.sh, hp: T[b.t].hp, alive: true }));
+    this.grid = makeGrid(this.b); this.turrets = findTurrets(this.b, this.grid);
+    const air = findAir(this.b, this.grid); this.comp = air.comp; this.comps = air.comps; this.links = [];
+    this.n0 = this.b.length; this.cost = this.b.reduce((s, b) => s + T[b.t].cost, 0);
+    this.pos = [0, 0, 0]; this.vel = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.w = [0, 0, 0]; this.R = new Float64Array(9); this.com = [0, 0, 0];
+    this.ctrl = { throttle: 0, rudder: 0, fire: false, aim: null, aimVel: null, group: 0 }; this.rud = 0; this.thr = 0;
+    this.dead = false; this.why = ''; this.wet = 0; this.over = 0; this.idle = 0; this.water = 0; this.dmgDone = 0; this.kills = 0; this.dirty = false; this.lastRebuild = -9; this.guns = []; this.con = new Map(); this.lock = null; this.wl0 = null;
+    const h = o.heading || 0; this.q = [0, Math.sin(h / 2), 0, Math.cos(h / 2)]; qmat(this.q, this.R);
+    this.refresh(true);
+    const rep = o.rep || report(design.blocks); this.pos = [o.x || 0, rep.waterline === null ? this.com[1] : this.com[1] - rep.waterline, o.z || 0];
+    this.wl0 = rep.waterline; this.det = detectOf(this.b, this.grid, this.wl0, this.guns);
+    this.pref = 900; if (this.guns.length) { const c = Math.max(...this.guns.map(g => g.s.cal)); this.pref = clamp(280 + c * 3.6, 350, 1500); }
+    this.ai = { t: Math.random(), err: [0, 0, 0], next: 0, side: Math.random() < .5 ? 1 : -1 };
+  }
+  // grid point -> world
+  toWorld(x, y, z, o = [0, 0, 0]) { const R = this.R, a = x - this.com[0], b = y - this.com[1], c = z - this.com[2]; o[0] = this.pos[0] + R[0] * a + R[1] * b + R[2] * c; o[1] = this.pos[1] + R[3] * a + R[4] * b + R[5] * c; o[2] = this.pos[2] + R[6] * a + R[7] * b + R[8] * c; return o; }
+  toLocal(p, o = [0, 0, 0]) { const R = this.R, a = p[0] - this.pos[0], b = p[1] - this.pos[1], c = p[2] - this.pos[2]; o[0] = R[0] * a + R[3] * b + R[6] * c + this.com[0]; o[1] = R[1] * a + R[4] * b + R[7] * c + this.com[1]; o[2] = R[2] * a + R[5] * b + R[8] * c + this.com[2]; return o; }
+  dirW(v) { const R = this.R; return [R[0] * v[0] + R[1] * v[1] + R[2] * v[2], R[3] * v[0] + R[4] * v[1] + R[5] * v[2], R[6] * v[0] + R[7] * v[1] + R[8] * v[2]]; }
+  dirL(v) { const R = this.R; return [R[0] * v[0] + R[3] * v[1] + R[6] * v[2], R[1] * v[0] + R[4] * v[1] + R[7] * v[2], R[2] * v[0] + R[5] * v[1] + R[8] * v[2]]; }
+  velAt(p) { const x = p[0] - this.pos[0], y = p[1] - this.pos[1], z = p[2] - this.pos[2], w = this.w; return [this.vel[0] + w[1] * z - w[2] * y, this.vel[1] + w[2] * x - w[0] * z, this.vel[2] + w[0] * y - w[1] * x]; }
+  impulse(p, J) { // instant change of momentum at a world point
+    const M = this.mass + this.water * RHO; for (let i = 0; i < 3; i++) this.vel[i] += J[i] / M;
+    const x = p[0] - this.pos[0], y = p[1] - this.pos[1], z = p[2] - this.pos[2]; const t = this.dirL([y * J[2] - z * J[1], z * J[0] - x * J[2], x * J[1] - y * J[0]]);
+    const a = this.dirW([t[0] / this.I[0], t[1] / this.I[1], t[2] / this.I[2]]); for (let i = 0; i < 3; i++) this.w[i] += a[i];
+  }
+  // block in a turret: where it really is after the turret has turned (grid coordinates)
+  turn(ti, x, z, s = 1) { const t = this.turrets[ti], c = Math.cos(t.yaw * s), n = Math.sin(t.yaw * s), a = x - t.x, b = z - t.z; return [t.x + a * c + b * n, t.z - a * n + b * c]; }
+  blockWorld(i) { const b = this.b[i]; if (b.grp < 0) return this.toWorld(b.x, b.y, b.z); const [x, z] = this.turn(b.grp, b.x, b.z); return this.toWorld(x, b.y, z); }
+
+  refresh(first) { // after building or damage: weights, panels, guns, power
+    const b = this.b, old = this.com, mp = massProps(b);
+    if (!first) { const p = this.toWorld(mp.c[0], mp.c[1], mp.c[2]); this.vel = this.velAt(p); this.pos = p; }
+    this.com = mp.c; this.mass = mp.m; this.I = mp.I; this.pow = powerOf(b);
+    const cells = [], pan = []; let rad = 0; this.props = []; this.rudders = []; this.pumps = 0; this.fcs = 0; this.bridges = 0; this.nAlive = 0;
+    const open = (x, y, z) => { if (!inGrid(x, y, z)) return true; const c = cid(x, y, z), j = this.grid[c]; if (j >= 0 && b[j].grp < 0 && T[b[j].t].vol > .3) return false; return this.comp[c] <= 0; };
+    b.forEach((k, i) => {
+      if (!k.alive) return; this.nAlive++; const t = T[k.t], x = k.x - mp.c[0], y = k.y - mp.c[1], z = k.z - mp.c[2]; rad = Math.max(rad, x * x + y * y + z * z);
+      if (k.t === 14) this.props.push(i); else if (k.t === 15) this.rudders.push(i); else if (k.t === 16) this.pumps++; else if (k.t === 27) this.fcs++; else if (k.t === 10) this.bridges++;
+      if (t.vol) cells.push(x, y, z, t.vol); if (k.grp >= 0 || t.vol <= .3) return;
+      const w = t.wedge ? WEDGES[k.r] : null; let slope = !w;
+      for (let d = 0; d < 6; d++) { const e = DIRS[d]; if (!open(k.x + e[0], k.y + e[1], k.z + e[2])) continue; if (w) { if (d === (w[0] + 2) % 4 && w[0] < 4 || (w[1] < 4 ? d === (w[1] + 2) % 4 : d === 9 - w[1])) { slope = true; continue; } if (d !== w[0] && d !== w[1]) continue; }
+        pan.push(x + e[0] * .5, y + e[1] * .5, z + e[2] * .5, e[0], e[1], e[2], 1); }
+      if (w && slope) { const a = DIRS[w[0]], c = DIRS[w[1]], s = -.70711; pan.push(x, y, z, (a[0] + c[0]) * s, (a[1] + c[1]) * s, (a[2] + c[2]) * s, 1.414); }
+    });
+    for (const c of this.comps) for (const p of c.cells) cells.push(p[0] - mp.c[0], p[1] - mp.c[1], p[2] - mp.c[2], 1);
+    this.warm = false; this.cells = new Float32Array(cells); this.pan = new Float32Array(pan); this.radius = Math.sqrt(rad) + 1;
+    const keep = new Map(this.guns.map(g => [g.bi, g])), guns = findGuns(b, this.grid, this.turrets);
+    for (const g of guns) { const o = keep.get(g.bi); if (o) { Object.assign(g, { pitch: o.pitch, yaw: o.yaw, temp: o.temp, cd: o.cd, kick: o.kick, hot: o.hot, anim: o.anim, state: o.state, tof: o.tof }); const full = g.s.rounds; g.max = o.max; g.left = Math.min(o.left, full); } else { g.pitch = .03; g.yaw = 0; g.temp = 20; g.cd = Math.random() * .3; g.kick = 0; g.hot = false; g.anim = 0; g.max = g.left = g.s.rounds; g.state = 'idle'; } }
+    this.guns = guns; this.turrets.forEach((t, i) => { t.alive = b[t.ring].alive; t.mass = 0; for (const m of t.members) if (b[m].alive) t.mass += b[m].m; const r = RING[t.R]; t.rate = Math.max(2.5, r.rate * Math.min(1, r.cap / (t.mass + 1))) * Math.PI / 180; t.guns = guns.filter(g => g.grp === i); });
+    this.det = detectOf(b, this.grid, this.wl0, guns); this.mainCal = guns.length ? Math.max(...guns.map(g => g.s.cal)) : 0;
+    let x0 = 99, x1 = -99, y0 = 99, y1 = -99, z0 = 99, z1 = -99; for (const k of b) if (k.alive && k.grp < 0) { x0 = Math.min(x0, k.x); x1 = Math.max(x1, k.x); y0 = Math.min(y0, k.y); y1 = Math.max(y1, k.y); z0 = Math.min(z0, k.z); z1 = Math.max(z1, k.z); } this.box = [x0 - .5, y0 - .5, z0 - .5, x1 + .5, y1 + .5, z1 + .5];
+    for (const t of this.turrets) { let a = 0, h = t.y; for (const m of t.members) if (b[m].alive) { a = Math.max(a, Math.hypot(b[m].x - t.x, b[m].z - t.z)); h = Math.max(h, b[m].y); } t.reach = a + 1; t.top = h + .5; }
+  }
+  kill(i) {
+    const b = this.b[i]; if (!b.alive) return; b.alive = false; b.hp = 0; this.grid[cid(b.x, b.y, b.z)] = -1; this.dirty = true;
+    const p = this.blockWorld(i), W = this.world; W.events.push({ k: 'break', ship: this, i, p, t: b.t });
+    if (b.t === 24) { const g = this.guns.find(g => g.cluster.parts.includes(i)), f = g ? g.left / Math.max(1, g.max) : 1; if (f > .02) W.queue.push({ at: W.time + .04 + Math.random() * .25, p, tnt: 6 + 26 * f, by: b.by, mag: true }); }
+    else if (b.t === 12) W.queue.push({ at: W.time + .03 + Math.random() * .2, p, tnt: 7, by: b.by, fuel: true });
+  }
+  hurt(i, d, by) { const b = this.b[i]; if (!b.alive || d <= 0) return; const q = Math.min(b.hp, d); b.hp -= d; b.by = by; if (by && by !== this && by.team !== this.team) by.dmgDone += q; if (b.hp <= 0) this.kill(i); }
+  rebuild() {
+    this.dirty = false; this.lastRebuild = this.world.time;
+    const loose = looseBlocks(this.b, this.grid, this.turrets), shot = loose.some(i => this.b[i].t === 10), big = loose.length > this.nAlive * .25;
+    if (loose.length) { this.world.events.push({ k: 'loose', ship: this, blocks: loose.map(i => ({ i, p: this.blockWorld(i) })), v: this.vel.slice() }); for (const i of loose) { const b = this.b[i]; b.alive = false; this.grid[cid(b.x, b.y, b.z)] = -1; } }
+    this.findHoles(); this.refresh();
+    if (!this.bridges && !this.dead) this.die(big ? 'broken in two' : shot ? 'bridge shot away' : 'bridge destroyed');
+  }
+  findHoles() { // follow shot-away cells from the sea into each compartment
+    for (const c of this.comps) c.holes = []; this.links = []; const vis = new Set();
+    for (const b of this.b) {
+      if (b.alive || b.grp >= 0 || T[b.t].vol <= .3) continue; const s = cid(b.x, b.y, b.z); if (vis.has(s)) continue; vis.add(s);
+      const st = [[b.x, b.y, b.z]], touch = []; let sea = 0;
+      while (st.length) { const [x, y, z] = st.pop(); for (const e of N6) { const a = x + e[0], h = y + e[1], c = z + e[2]; if (!inGrid(a, h, c)) { sea++; continue; } const k = cid(a, h, c), v = this.comp[k]; if (v === 0) sea++; else if (v > 0) touch.push([v, x, y, z]); else if (v === -2 && this.grid[k] < 0) { if (!vis.has(k)) { vis.add(k); st.push([a, h, c]); } } else if (v === -1) sea++; } }
+      if (sea) for (const t of touch) this.comps[t[0] - 1].holes.push([t[1], t[2], t[3]]);
+      const ids = [...new Set(touch.map(t => t[0]))]; for (let i = 1; i < ids.length; i++) this.links.push([ids[0] - 1, ids[i] - 1]);
+    }
+  }
+  die(why) { if (this.dead) return; this.dead = true; this.why = why; this.ctrl.fire = false; this.ctrl.throttle = 0; this.world.events.push({ k: 'dead', ship: this, why }); }
+
+  flood(dt) {
+    const W = this.world, R = this.R; let tot = 0; const working = this.pow.W > 0 && !this.dead, wet = this.comps.filter(c => c.water > .01).length, pump = working && wet ? .4 * this.pumps / wet : 0;
+    for (const c of this.comps) {
+      const n = c.cells.length;
+      if (c.water > .01) { // settle the water in the lowest cells, so a rolling ship feels it slosh
+        const ys = c.cells.map(p => [p[0] * R[3] + p[1] * R[4] + p[2] * R[5], p]).sort((a, b) => a[0] - b[0]); let v = c.water, sx = 0, sy = 0, sz = 0; const m = Math.min(n, Math.ceil(v)); for (let i = 0; i < m; i++) { const p = ys[i][1]; sx += p[0]; sy += p[1]; sz += p[2]; }
+        c.cx = sx / m; c.cy = sy / m; c.cz = sz / m; c.level = ys[m - 1][0] + this.pos[1] - (this.com[0] * R[3] + this.com[1] * R[4] + this.com[2] * R[5]) + .5;
+      } else c.level = -1e9;
+      const flow = (h) => { const p = this.toWorld(h[0], h[1], h[2]), sea = W.waveH(p[0], p[2]); const head = sea - Math.max(c.level, p[1]); if (head > 0) c.water += .3 * Math.sqrt(2 * GRAV * head) * dt; else if (c.level > p[1] && c.level > sea) c.water -= .3 * Math.sqrt(2 * GRAV * Math.min(c.level - p[1], c.level - sea)) * dt; };
+      for (const h of c.holes) flow(h); if (c.tops.length) for (const h of c.tops) flow(h);
+      c.water = clamp(c.water - pump * dt, 0, n); tot += c.water;
+    }
+    for (const [a, b] of this.links) { const A = this.comps[a], B = this.comps[b], fa = A.water / A.cells.length, fb = B.water / B.cells.length, d = clamp((fa - fb) * 6 * dt, -3, 3); A.water = clamp(A.water - d, 0, A.cells.length); B.water = clamp(B.water + d, 0, B.cells.length); }
+    this.water = tot;
+  }
+  forces(dt) {
+    const W = this.world, R = this.R, C = this.cells, P = this.pan, px = this.pos[0], py = this.pos[1], pz = this.pos[2], vx = this.vel[0], vy = this.vel[1], vz = this.vel[2], w = this.w;
+    let fx = 0, fy = -this.mass * GRAV, fz = 0, tx = 0, ty = 0, tz = 0, sub = 0, vol = 0;
+    const far = this.pos[1] < -40, heavy = C.length > 9000, K = this.hold || (this.hold = [0, 0, 0, 0, 0, 0, 0]), reuse = heavy && this.warm && ((W.tick + this.id) & 1); // big hulls sample the sea every other step
+    if (!reuse) {
+    for (let i = 0; i < C.length; i += 4) { const a = C[i], b = C[i + 1], c = C[i + 2], rx = R[0] * a + R[1] * b + R[2] * c, ry = R[3] * a + R[4] * b + R[5] * c, rz = R[6] * a + R[7] * b + R[8] * c; let f = far ? 1 : W.waveH(px + rx, pz + rz) - (py + ry) + .5; if (f <= 0) continue; if (f > 1) f = 1; const F = f * C[i + 3] * RHO * GRAV; fy += F; tx -= rz * F; tz += rx * F; }
+    let wetA = 0;
+    for (let i = 0; i < P.length; i += 7) {
+      const a = P[i], b = P[i + 1], c = P[i + 2], rx = R[0] * a + R[1] * b + R[2] * c, ry = R[3] * a + R[4] * b + R[5] * c, rz = R[6] * a + R[7] * b + R[8] * c; let f = far ? 1 : W.waveH(px + rx, pz + rz) - (py + ry) + .5; if (f <= 0) continue; if (f > 1) f = 1;
+      const l = P[i + 3], m = P[i + 4], n = P[i + 5], nx = R[0] * l + R[1] * m + R[2] * n, ny = R[3] * l + R[4] * m + R[5] * n, nz = R[6] * l + R[7] * m + R[8] * n, A = P[i + 6] * f; wetA += A;
+      const un = (vx + w[1] * rz - w[2] * ry) * nx + (vy + w[2] * rx - w[0] * rz) * ny + (vz + w[0] * ry - w[1] * rx) * nz;
+      const flat = 1 - n * n, cd = un > 0 ? .24 + .76 * flat : .08 + .3 * flat, F = -A * (.5 * RHO * cd * un * Math.abs(un) + (700 + 1500 * flat) * un), X = F * nx, Y = F * ny, Z = F * nz;
+      fx += X; fy += Y; fz += Z; tx += ry * Z - rz * Y; ty += rz * X - rx * Z; tz += rx * Y - ry * X;
+    }
+    K[0] = fx; K[1] = fy; K[2] = fz; K[3] = tx; K[4] = ty; K[5] = tz; K[6] = wetA; this.warm = true; } else [fx, fy, fz, tx, ty, tz] = K;
+    const wetA = K[6], v2 = Math.hypot(vx, vy, vz), sf = -.5 * RHO * .0032 * wetA * v2; fx += sf * vx; fy += sf * vy; fz += sf * vz; this.wetA = wetA;
+    const add = (p, F) => { const rx = p[0] - px, ry = p[1] - py, rz = p[2] - pz; fx += F[0]; fy += F[1]; fz += F[2]; tx += ry * F[2] - rz * F[1]; ty += rz * F[0] - rx * F[2]; tz += rx * F[1] - ry * F[0]; };
+    for (const c of this.comps) if (c.water > .01) add(this.toWorld(c.cx, c.cy, c.cz), [0, -c.water * RHO * GRAV, 0]);
+    // engines and steering
+    const k = this.ctrl, off = this.dead; this.thr += clamp((off ? 0 : k.throttle) - this.thr, -dt * .5, dt * .5); this.rud += clamp((off ? 0 : k.rudder) - this.rud, -dt * 1.4, dt * 1.4);
+    const each = this.props.length ? Math.min(2.5e6, this.pow.W / this.props.length) : 0; let wash = 0; const fwd = R[2] * vx + R[5] * vy + R[8] * vz; this.fwd = fwd;
+    if (each && Math.abs(this.thr) > .01) for (const i of this.props) { const b = this.b[i], p = this.toWorld(b.x, b.y, b.z); if (p[1] > W.waveH(p[0], p[2])) continue; const d = DIRS[b.r & 3], u = this.dirW(d), side = d[2] ? clamp((b.x - this.com[0]) * .4, -1, 1) * this.rud * d[2] : 0, v = Math.abs(vx * u[0] + vy * u[1] + vz * u[2]); const thr = clamp(this.thr + side * .5, -1, 1), T0 = .65 * each * thr / Math.max(v, 5) * (thr < 0 ? .6 : 1); add(p, [u[0] * T0, u[1] * T0, u[2] * T0]); wash = Math.max(wash, thr); }
+    for (const i of this.rudders) { const b = this.b[i], p = this.toWorld(b.x, b.y, b.z); if (p[1] > W.waveH(p[0], p[2])) continue; const vl = this.dirL(this.velAt(p)), u = vl[2] + wash * 3.5, ang = clamp(this.rud * .6 - Math.atan2(vl[0], Math.abs(u) + 1.5) * .8 * Math.sign(u || 1), -.6, .6), F = .5 * RHO * 4.5 * u * Math.abs(u) * 2.2 * ang; add(p, this.dirW([F, 0, -Math.abs(F) * .25 * Math.sign(u)])); }
+    const M = this.mass + this.water * RHO, mf = M / this.mass; this.vel[0] += fx / M * dt; this.vel[1] += fy / M * dt; this.vel[2] += fz / M * dt;
+    const t = this.dirL([tx, ty, tz]), wl = this.dirL(w), I = this.I, Ix = I[0] * mf, Iy = I[1] * mf, Iz = I[2] * mf;
+    const al = [(t[0] - (Iz - Iy) * wl[1] * wl[2]) / Ix, (t[1] - (Ix - Iz) * wl[2] * wl[0]) / Iy, (t[2] - (Iy - Ix) * wl[0] * wl[1]) / Iz], aw = this.dirW(al);
+    for (let i = 0; i < 3; i++) { w[i] = clamp(w[i] + aw[i] * dt, -3, 3); this.pos[i] += this.vel[i] * dt; }
+    if (this.pos[1] < -160) { this.pos[1] = -160; this.gone = true; }
+    const q = this.q, hx = w[0] * dt / 2, hy = w[1] * dt / 2, hz = w[2] * dt / 2, [x, y, z, s] = q; q[0] += hx * s + hy * z - hz * y; q[1] += hy * s + hz * x - hx * z; q[2] += hz * s + hx * y - hy * x; q[3] += -hx * x - hy * y - hz * z; const l = 1 / Math.hypot(q[0], q[1], q[2], q[3]); for (let i = 0; i < 4; i++) q[i] *= l; qmat(q, R);
+  }
+  muzzle(g) { // breech pivot, bore direction and muzzle in world space
+    const d = DIRS[g.dir], base = Math.atan2(d[0], d[2]) + (g.grp >= 0 ? this.turrets[g.grp].yaw : g.yaw), cp = Math.cos(g.pitch), loc = [Math.sin(base) * cp, Math.sin(g.pitch), Math.cos(base) * cp];
+    let x = g.x, z = g.z; if (g.grp >= 0) [x, z] = this.turn(g.grp, x, z); const L = g.p.n + .55;
+    return { piv: this.toWorld(x, g.y, z), dir: this.dirW(loc), loc, lx: x + loc[0] * L, ly: g.y + loc[1] * L, lz: z + loc[2] * L, tip: this.toWorld(x + loc[0] * L, g.y + loc[1] * L, z + loc[2] * L), base };
+  }
+  /* ---------- detection and locking on ---------- */
+  sees(s) { return s.team === this.team || this.con.has(s.id); }
+  scan(dt) { // four times a second: who can we detect, with what, and how good is the fix
+    const W = this.world, eyes = this.bridges > 0; if (this.dead) { this.con.clear(); this.lock = null; return; }
+    for (const s of W.ships) { if (s === this || s.team === this.team) continue; const old = this.con.get(s.id); if (s.dead || s.gone) { this.con.delete(s.id); continue; }
+      const dist = Math.hypot(s.pos[0] - this.pos[0], s.pos[2] - this.pos[2]), size = clamp(Math.sqrt(s.radius / 25), .55, 1.45), fog = clamp(1 - .1 * W.sea, .6, 1), by = [], errs = [];
+      for (const k in this.det.types) { const q = this.det.types[k], t = +k; let r = typeRange(t, q); if (t === 31 || t === 32) r *= fog * size; else if (t === 33) r *= size; else if (t === 34) r *= size * (s.pow.W > 0 ? .75 + .4 * Math.abs(s.thr) : .5) * (s.guns.some(g => g.temp > 200) ? 1.2 : 1); else r *= .6 + Math.hypot(s.vel[0], s.vel[2]) * .07; if (dist <= r) { by.push(t); errs.push(typeErr(t, q.n)); } }
+      const near = eyes && dist < EYES.rng * fog * size; if (!by.length && !near) { if (old && (old.lost += dt) > 2) this.con.delete(s.id); continue; }
+      const err = by.length ? joinErr(errs) * this.det.mul : EYES.err * 1.5; this.con.set(s.id, { s, by, err, dist, lost: 0 }); }
+    const L = this.lock; if (L) { const c = this.con.get(L.s.id); if (!c || !this.det.power) { this.lock = null; W.events.push({ k: 'unlock', ship: this, s: L.s, why: !this.det.power ? 'central computer lost' : L.s.dead ? 'target lost' : 'contact lost' }); } else { L.blind = !c.by.length; L.err = c.err; L.by = c.by; } }
+  }
+  canLock(s) { const c = this.con.get(s.id); return !this.det.power ? 'Locking on needs a central computer.' : !c ? 'That ship is not detected.' : !c.by.length ? 'Your sensors cannot find it. The crew can only see it.' : ''; }
+  lockOn(s) { const no = this.canLock(s); if (no) return no; const c = this.con.get(s.id); this.lock = { s, p: 0, err: c.err, by: c.by, n: [gauss(), gauss(), gauss()], aim: s.pos.slice(), vel: s.vel }; return ''; }
+  track(dt) { // keep the lock's aim point on the target, off by as much as the fix is off
+    const L = this.lock; if (!L) return; if (!L.blind) { const was = L.p; L.p = Math.min(1, L.p + dt / this.det.lockTime); if (was < 1 && L.p >= 1) this.world.events.push({ k: 'locked', ship: this, s: L.s }); }
+    const e = L.s, d = Math.hypot(e.pos[0] - this.pos[0], e.pos[2] - this.pos[2]), j = d * L.err, a = dt / 2.5, b = Math.sqrt(2 * a); for (let i = 0; i < 3; i++) L.n[i] += gauss() * b - L.n[i] * a;
+    L.aim = [e.pos[0] + L.n[0] * j, Math.max(.5, e.pos[1] + .5) + L.n[1] * j * .35, e.pos[2] + L.n[2] * j]; L.vel = e.vel;
+  }
+  aimOf(g) { const L = this.lock; return L && L.p >= 1 && g.p.comp ? L : null; } // the lock, if this gun follows it
+  solve(g, from) { // where must this gun point to hit the aim point?
+    const L = this.aimOf(g), a = L ? L.aim : this.ctrl.aim; if (!a) return null; const tv = (L ? L.vel : this.ctrl.aimVel) || [0, 0, 0], sv = this.vel; let tof = 0, s = null, dx = 0, dy = 0, dz = 0;
+    for (let i = 0; i < 3; i++) { dx = a[0] + (tv[0] - sv[0]) * tof - from[0]; dy = a[1] + tv[1] * 0 - from[1]; dz = a[2] + (tv[2] - sv[2]) * tof - from[2]; s = elevFor(g.s, Math.hypot(dx, dz)); if (!s) return null; tof = s.t; }
+    const h = Math.hypot(dx, dz), e = s.e + Math.atan2(dy, h), c = Math.cos(e); return { u: [dx / h * c, Math.sin(e), dz / h * c], tof, range: h };
+  }
+  gunnery(dt) {
+    const k = this.ctrl, off = this.dead;
+    for (const t of this.turrets) { if (!t.alive || off || !t.guns.length) continue; const g = t.guns[0], m = this.muzzle(g), s = this.solve(g, m.piv); if (s) { const l = this.dirL(s.u), d = DIRS[g.dir]; t.want = wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2])); } else if (!k.aim && !this.aimOf(g)) t.want = 0; const e = wrap(t.want - t.yaw); t.err = e; t.yaw = wrap(t.yaw + clamp(e, -t.rate * dt, t.rate * dt)); }
+    for (const g of this.guns) {
+      g.cd -= dt; g.kick *= Math.exp(-dt * 1.3); g.anim = Math.max(0, g.anim - dt * 2.5); g.temp += (20 - g.temp) * g.s.coolK * dt; if (g.hot && g.temp < 380) g.hot = false;
+      if (off) { g.state = 'dead'; continue; }
+      const m = this.muzzle(g), s = this.solve(g, m.piv); let ok = false; if (!s) { g.state = k.aim || this.aimOf(g) ? 'range' : 'idle'; }
+      else { const l = this.dirL(s.u), wp = Math.asin(clamp(l[1], -1, 1)), cp = clamp(wp, -.12, .62); let ye; g.pitch += clamp(cp - g.pitch, -.28 * dt, .28 * dt);
+        if (g.grp >= 0) ye = Math.abs(this.turrets[g.grp].err || 0); else { const d = DIRS[g.dir], wy = wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2])), cy = clamp(wy, -.21, .21); g.yaw += clamp(cy - g.yaw, -.3 * dt, .3 * dt); ye = Math.abs(wy - g.yaw); }
+        ok = ye < .009 && Math.abs(wp - g.pitch) < .006; g.state = ok ? 'ready' : (g.grp < 0 && ye > .03 && Math.abs(g.yaw) > .2 ? 'arc' : 'turning'); g.tof = s.tof; g.range = s.range; }
+      if (g.left < 1) g.state = 'empty'; else if (g.hot) g.state = 'hot'; else if (g.cd > 0 && ok) g.state = 'loading';
+      if (!k.fire || !ok || g.cd > 0 || g.hot || g.left < 1) continue; if (k.group === 1 && g.s.cal < this.mainCal * .75) continue; if (k.group === 2 && g.s.cal >= this.mainCal * .75) continue;
+      if (this.masked(g, m)) { g.state = 'masked'; g.cd = .2; continue; }
+      this.shoot(g, m);
+    }
+  }
+  masked(g, m) { for (let i = 1; i < 70; i++) { const x = Math.round(m.lx + m.loc[0] * i * .6), y = Math.round(m.ly + m.loc[1] * i * .6), z = Math.round(m.lz + m.loc[2] * i * .6); const j = at(this.grid, x, y, z); if (j >= 0 && this.b[j].grp !== g.grp && this.b[j].t !== 18) return true; if (j >= 0 && g.grp < 0 && this.b[j].grp < 0 && this.b[j].t !== 18) return true; } return false; }
+  shoot(g, m) {
+    const s = g.s, L = this.aimOf(g), fix = L ? clamp(.4 + L.err * 110, .55, 2.2) : 1 /* a good fix tightens the fall of shot, a poor one opens it up */, sp = (s.spread + g.kick + Math.max(0, g.temp - 250) * .012) * 1e-3 * .55 * fix, d = m.dir.slice(); for (let i = 0; i < 3; i++) d[i] += gauss() * sp; const l = 1 / Math.hypot(...d), pv = this.velAt(m.tip), v = d.map((c, i) => c * l * s.v0 + pv[i]);
+    this.world.shells.push({ p: m.tip.slice(), v, g: s, by: this, t: 0, passed: null, fuse: -1, id: nextId++ });
+    this.impulse(m.piv, m.dir.map(c => -c * s.impulse)); g.cd = s.reload * (.97 + Math.random() * .06); g.left--; g.kick = Math.min(9, g.kick + s.kick); g.temp += s.heat; if (g.temp > 520) g.hot = true; g.anim = 1; this.fired = (this.fired || 0) + 1;
+    this.world.events.push({ k: 'fire', ship: this, p: m.tip, d: m.dir, cal: s.cal, v: pv });
+  }
+  // first block hit by the segment p0->p1 (world). skip: set of block indices already gone through
+  raycast(p0, p1, skip) {
+    const cx = this.pos[0] - p0[0], cy = this.pos[1] - p0[1], cz = this.pos[2] - p0[2], dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], L2 = dx * dx + dy * dy + dz * dz; let u = L2 ? clamp((cx * dx + cy * dy + cz * dz) / L2, 0, 1) : 0; const ex = cx - dx * u, ey = cy - dy * u, ez = cz - dz * u; if (ex * ex + ey * ey + ez * ez > this.radius * this.radius) return null;
+    const a = this.toLocal(p0), b = this.toLocal(p1); let best = this.dda(a, b, -1, skip, this.box);
+    this.turrets.forEach((t, i) => { if (!t.alive) return; const [ax, az] = this.turn(i, a[0], a[2], -1), [bx, bz] = this.turn(i, b[0], b[2], -1); const r = t.reach; const h = this.dda([ax, a[1], az], [bx, b[1], bz], i, skip, [t.x - r, t.y + .5, t.z - r, t.x + r, t.top, t.z + r]); if (h && (!best || h.t < best.t)) { const n = h.n, c = Math.cos(t.yaw), s = Math.sin(t.yaw); h.n = [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c]; best = h; } });
+    if (best) { best.n = this.dirW(best.n); best.p = [p0[0] + dx * best.t, p0[1] + dy * best.t, p0[2] + dz * best.t]; best.ship = this; } return best;
+  }
+  dda(a, b, grp, skip, box) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; let t0 = 0, t1 = 1, ax = -1;
+    for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-9) { if (a[i] < box[i] || a[i] > box[i + 3]) return null; continue; } let u = (box[i] - a[i]) / d[i], v = (box[i + 3] - a[i]) / d[i]; if (u > v) { const s = u; u = v; v = s; } if (u > t0) { t0 = u; ax = i; } if (v < t1) t1 = v; if (t0 > t1) return null; }
+    const e = t0 + 1e-7, p = [a[0] + d[0] * e, a[1] + d[1] * e, a[2] + d[2] * e], c = p.map(Math.round), st = d.map(Math.sign), del = d.map(v => v ? Math.abs(1 / v) : 1e9), nx = [0, 1, 2].map(i => d[i] ? ((c[i] + st[i] * .5) - a[i]) / d[i] : 1e9); let t = t0;
+    for (let k = 0; k < 220 && t <= t1; k++) {
+      const j = at(this.grid, c[0], c[1], c[2]);
+      if (j >= 0 && (grp === null || this.b[j].grp === grp) && !(skip && skip.has(j))) {
+        const bl = this.b[j], n = [0, 0, 0]; if (ax >= 0) n[ax] = -st[ax]; else n[1] = 1;
+        if (!T[bl.t].wedge) return { i: j, t, n };
+        const w = WEDGES[bl.r], A = DIRS[w[0]], B = DIRS[w[1]], S = [A[0] + B[0], A[1] + B[1], A[2] + B[2]], f = q => (a[0] + d[0] * q - c[0]) * S[0] + (a[1] + d[1] * q - c[1]) * S[1] + (a[2] + d[2] * q - c[2]) * S[2], f0 = f(t); if (f0 >= -1e-6) return { i: j, t, n };
+        const te = Math.min(nx[0], nx[1], nx[2]), f1 = f(te); if (f1 > 0) return { i: j, t: t + (te - t) * (-f0 / (f1 - f0)), n: S.map(v => -v * .70711) };
+      }
+      ax = nx[0] < nx[1] ? (nx[0] < nx[2] ? 0 : 2) : (nx[1] < nx[2] ? 1 : 2); t = nx[ax]; nx[ax] += del[ax]; c[ax] += st[ax];
+    }
+    return null;
+  }
+  think(dt) { // captain for every ship the player is not steering
+    const A = this.ai, W = this.world, k = this.ctrl; A.t -= dt; if (A.t > 0) return; A.t = .2; let e = null, bd = 1e9; for (const s of W.ships) if (s.team !== this.team && !s.dead) { const d = Math.hypot(s.pos[0] - this.pos[0], s.pos[2] - this.pos[2]); if (d < bd) { bd = d; e = s; } } if (this.isPlayer && this.lock) { e = this.lock.s; bd = Math.hypot(e.pos[0] - this.pos[0], e.pos[2] - this.pos[2]); }
+    if (!e) { k.fire = false; k.aim = null; k.throttle = .3; k.rudder = 0; return; }
+    const head = Math.atan2(this.R[2], this.R[8]), brg = Math.atan2(e.pos[0] - this.pos[0], e.pos[2] - this.pos[2]), x = bd / this.pref; if (W.time > (A.flip || 25)) { A.flip = W.time + 30 + Math.random() * 40; if (Math.random() < .5) A.side *= -1; }
+    let off = x > 1.6 ? .25 : x > 1.1 ? .8 : x > .7 ? 1.35 : 2.1, want = brg + off * A.side; for (const s of W.ships) if (s !== this && !s.gone) { const d = Math.hypot(s.pos[0] - this.pos[0], s.pos[2] - this.pos[2]), r = s.radius + this.radius + 45; if (d < r) want = Math.atan2(this.pos[0] - s.pos[0], this.pos[2] - s.pos[2]); }
+    const err = wrap(want - head); k.rudder = clamp(-err * 2 + this.w[1] * 6, -1, 1); k.throttle = Math.abs(err) > 1.6 ? .6 : 1;
+    if (W.time > A.next) { A.next = W.time + 2.5; const sk = W.skill * (1 + 2.2 * Math.exp(-W.time / 25)) * (this.fcs ? 1 : 1.6), c = this.con.get(e.id), j = bd * .006 * sk * clamp(Math.sqrt((c ? c.err : .033) / .006), .7, 1.7); A.err = [gauss() * j, gauss() * (1 + j * .12), gauss() * j]; }
+    k.aim = [e.pos[0] + A.err[0], Math.max(.5, e.pos[1] + .5) + A.err[1], e.pos[2] + A.err[2]]; k.aimVel = e.vel; k.fire = bd < 3200 && this.con.has(e.id); k.group = 0;
+  }
+}
+
+/* ---------- world ---------- */
+class World {
+  constructor(o = {}) { this.time = 0; this.sea = o.sea === undefined ? 1 : o.sea; this.skill = o.skill || 1; this.ships = []; this.shells = []; this.events = []; this.queue = []; this.tick = 0; }
+  add(design, o) { const s = new Ship(this, design, o); this.ships.push(s); return s; }
+  waveH(x, z) { if (!this.sea) return 0; let h = 0; const t = this.time; for (let i = 0; i < 4; i++) { const w = WAVES[i]; h += w.a * Math.sin(w.kx * x + w.kz * z - w.w * t + w.ph); } return h * this.sea; }
+  step(dt) {
+    this.time += dt; this.tick++;
+    for (const s of this.ships) { if (s.gone) continue; if (!s.dead && !s.isPlayer || s.auto) s.think(dt); if (this.tick % 15 === s.id % 15 || this.tick === 1) s.scan(.25); s.track(dt); s.forces(dt); if ((this.tick + s.id) % 6 === 0) this.checkup(s, dt * 6); s.gunnery(dt); }
+    if (this.tick % 3 === 0) this.collide(dt * 3); this.moveShells(dt);
+    if (this.queue.length) { const now = this.queue.filter(q => q.at <= this.time); if (now.length) { this.queue = this.queue.filter(q => q.at > this.time); for (const q of now) this.explode(q.p, q.tnt, q.by, null, q); } }
+    for (const s of this.ships) if (s.dirty && this.time - s.lastRebuild > .1) s.rebuild();
+  }
+  checkup(s, dt) {
+    s.flood(dt); if (s.dead) return; const br = s.b.find(b => b.t === 10 && b.alive); if (br) { const p = s.toWorld(br.x, br.y, br.z); s.wet = p[1] < this.waveH(p[0], p[2]) - .3 ? s.wet + dt : 0; } s.over = s.R[4] < .15 ? s.over + dt : 0;
+    const gun = s.guns.some(g => g.left > 0), eng = s.pow.W > 0 && s.props.length; s.idle = gun ? 0 : s.idle + dt; if (s.wet > 6) s.die('sunk'); else if (s.over > 6) s.die('capsized'); else if (s.idle > (eng ? 45 : 15) && this.time > 20 && !s.isPlayer) s.die('out of action');
+  }
+  collide(dt) {
+    const S = this.ships; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
+      let A = S[i], B = S[j]; if (A.gone || B.gone) continue; const d = Math.hypot(A.pos[0] - B.pos[0], A.pos[1] - B.pos[1], A.pos[2] - B.pos[2]); if (d > A.radius + B.radius) continue; if (A.nAlive > B.nAlive) { const t = A; A = B; B = t; }
+      let n = 0, px = 0, py = 0, pz = 0; const hits = []; for (let a = 0; a < A.b.length; a++) { const b = A.b[a]; if (!b.alive || b.grp >= 0) continue; const p = A.toWorld(b.x, b.y, b.z), l = B.toLocal(p), h = at(B.grid, Math.round(l[0]), Math.round(l[1]), Math.round(l[2])); if (h >= 0) { n++; px += p[0]; py += p[1]; pz += p[2]; if (hits.length < 40) hits.push([a, h]); } } if (!n) continue;
+      const p = [px / n, py / n, pz / n], va = A.velAt(p), vb = B.velAt(p); let nx = A.pos[0] - p[0], nz = A.pos[2] - p[2]; const bl = B.dirL([nx, 0, nz]); /* push out along the struck ship's beam when alongside */ const lat = Math.abs(bl[0]) * 2 > Math.abs(bl[2]) ? [Math.sign(bl[0]), 0, 0] : [0, 0, Math.sign(bl[2])], N = B.dirW(lat); nx = N[0]; nz = N[2]; const rel = (va[0] - vb[0]) * nx + (va[2] - vb[2]) * nz, mu = 1 / (1 / A.mass + 1 / B.mass);
+      let J = Math.max(0, -rel) * mu * .5 + mu * Math.min(1.2, n * .03) * .5; A.impulse(p, [nx * J, 0, nz * J]); B.impulse(p, [-nx * J, 0, -nz * J]); const E = .5 * mu * rel * rel / 1e6; if (rel < -1.5) { const q = Math.min(260, E * 60 / hits.length + 8); for (const [a, h] of hits) { A.hurt(a, q * Math.random() * 1.4, B); B.hurt(h, q * Math.random() * 1.4, A); } this.events.push({ k: 'ram', p, e: E }); }
+    }
+  }
+  moveShells(dt) {
+    const out = []; for (const s of this.shells) if (this.moveShell(s, dt)) out.push(s); this.shells = out;
+  }
+  moveShell(s, dt) {
+    s.t += dt; if (s.t > 60) return false; const v = s.v, g = s.g, sp = Math.hypot(v[0], v[1], v[2]), uw = s.wet; const a = Math.min(.9 / dt, g.k * sp * (uw ? 420 : 1)); v[0] -= v[0] * a * dt; v[1] -= v[1] * a * dt + GRAV * dt; v[2] -= v[2] * a * dt; if (uw && sp < 60) return false;
+    let left = dt; for (let it = 0; it < 60 && left > 1e-6; it++) {
+      const p = s.p, e = [p[0] + v[0] * left, p[1] + v[1] * left, p[2] + v[2] * left]; let end = 1;
+      if (!s.wet && e[1] < 4 && s.p[1] > -1) { const h = this.waveH(e[0], e[2]); if (e[1] < h) { const f = p[1] > h ? (p[1] - h) / (p[1] - e[1] || 1) : 0; end = clamp(f, 0, 1); } }
+      let hit = null; const tgt = end < 1 ? [p[0] + (e[0] - p[0]) * end, p[1] + (e[1] - p[1]) * end, p[2] + (e[2] - p[2]) * end] : e;
+      for (const S of this.ships) { if (S.gone || (S === s.by && s.t < .5 && !s.bounced)) continue; const h = S.raycast(p, tgt, s.in === S ? s.passed : null); if (h && (!hit || h.t < hit.t)) hit = h; }
+      const seg = Math.hypot(tgt[0] - p[0], tgt[1] - p[1], tgt[2] - p[2]) * (hit ? hit.t : 1);
+      if (s.fuse >= 0) { if (seg >= s.fuse) { const f = s.fuse / Math.max(1e-6, Math.hypot(v[0], v[1], v[2])); this.explode([p[0] + v[0] * f, p[1] + v[1] * f, p[2] + v[2] * f], g.tnt, s.by, s); return false; } s.fuse -= seg; }
+      if (hit) { left *= 1 - hit.t * end; if (hit.t * end >= 1) left = 0; s.p = hit.p; if (!this.impact(s, hit)) return false; continue; }
+      s.p = tgt; if (end < 1) { s.wet = true; this.events.push({ k: 'splash', p: tgt.slice(), cal: g.cal }); if (g.sh === 2) { this.explode(tgt, g.tnt * .7, s.by, s, { water: true }); return false; } const l = Math.hypot(...v); if (-v[1] / l < .1 && Math.random() < .35 && !s.skipd) { s.skipd = true; s.wet = false; v[1] = Math.abs(v[1]) * .5 + 3; v[0] *= .55; v[2] *= .55; s.p[1] += .3; return true; } left *= 1 - end; continue; } left = 0;
+    }
+    return s.p[1] > -40;
+  }
+  impact(s, h) { // returns true if the shell carries on
+    const S = h.ship, b = S.b[h.i], t = T[b.t], g = s.g, v = s.v, sp = Math.hypot(v[0], v[1], v[2]); if (s.in !== S) { s.in = S; s.passed = new Set(); }
+    if (t.thin && Math.random() < .6) { s.passed.add(h.i); return true; }
+    const cos = Math.max(.05, Math.abs((v[0] * h.n[0] + v[1] * h.n[1] + v[2] * h.n[2]) / sp)); const D = Math.pow(g.cal / 100, 1.8), ev = r => this.events.push({ k: 'hit', p: h.p.slice(), n: h.n, r, cal: g.cal, ship: S, by: s.by, t: b.t });
+    if (!s.hitOnce) { s.hitOnce = true; s.by.hits = (s.by.hits || 0) + 1; }
+    if (g.sh === 2) { ev('he'); S.hurt(h.i, 25 * D, s.by); this.explode([h.p[0] + h.n[0] * .2, h.p[1] + h.n[1] * .2, h.p[2] + h.n[2] * .2], g.tnt, s.by, s); return false; }
+    if (g.sh === 3) { ev('heat'); this.jet(s, h, cos); this.explode(h.p, g.tnt * .6, s.by, s); return false; }
+    const pen = penOf(g, sp), eff = t.armor / Math.max(.2, Math.cos(Math.acos(cos) * .92)); // capped shells turn slightly into the plate
+    if (cos < .42 && pen < eff * 1.6 && g.cal < t.armor * 3) { const k = 2 * (v[0] * h.n[0] + v[1] * h.n[1] + v[2] * h.n[2]); for (let i = 0; i < 3; i++) { v[i] = (v[i] - k * h.n[i]) * .55 + gauss() * sp * .02; s.p[i] += h.n[i] * .05; } s.bounced = true; S.hurt(h.i, 10 * D, s.by); ev('ricochet'); return true; }
+    const J = f => S.impulse(h.p, v.map(c => c * g.m * f));
+    if (pen <= eff) { J(1); S.hurt(h.i, 100 * D * .3 * clamp(pen / eff, .2, 1), s.by); ev('stop'); if (g.tnt) this.explode([h.p[0] + h.n[0] * .3, h.p[1] + h.n[1] * .3, h.p[2] + h.n[2] * .3], g.tnt, s.by, s); return false; }
+    const keep = Math.sqrt(1 - (eff / pen) * (eff / pen)); J(1 - keep); for (let i = 0; i < 3; i++) v[i] *= keep; S.hurt(h.i, 100 * D, s.by); s.passed.add(h.i); ev('pen'); if (g.tnt && s.fuse < 0) s.fuse = 2.5 + g.cal * .006; return sp * keep > 60 || !!g.tnt;
+  }
+  jet(s, h, cos) { const S = h.ship, g = s.g, l = Math.hypot(...s.v), d = s.v.map(c => c / l); let pen = g.pen, p = h.p, last = h.p, cur = h; const end = [p[0] + d[0] * 16, p[1] + d[1] * 16, p[2] + d[2] * 16]; while (cur && pen > 0) { const gap = Math.hypot(cur.p[0] - last[0], cur.p[1] - last[1], cur.p[2] - last[2]); pen -= Math.max(0, gap - 1.2) * 90; if (pen <= 0) break; const t = T[S.b[cur.i].t], c = Math.max(.25, Math.abs(d[0] * cur.n[0] + d[1] * cur.n[1] + d[2] * cur.n[2])); const f = clamp(pen / (t.armor / c), 0, 1); S.hurt(cur.i, 110 * (g.cal / 100) * f, s.by); pen -= t.armor / c; last = cur.p; s.passed.add(cur.i); cur = S.raycast(h.p, end, s.passed); } }
+  explode(p, tnt, by, src, o = {}) {
+    if (tnt <= 0) return; const r = 1.75 * Math.cbrt(tnt), D = 105 * Math.pow(tnt, .45); this.events.push({ k: 'boom', p: p.slice(), tnt, r, mag: o.mag, fuel: o.fuel, water: o.water });
+    for (const S of this.ships) {
+      if (S.gone || Math.hypot(p[0] - S.pos[0], p[1] - S.pos[1], p[2] - S.pos[2]) > S.radius + r) continue; const l = S.toLocal(p), todo = [];
+      const scan = (q, list) => { for (const i of list) { const b = S.b[i]; if (!b.alive) continue; const x = b.x - q[0], y = b.y - q[1], z = b.z - q[2], d = Math.sqrt(x * x + y * y + z * z); if (d > r + .5) continue; let sh = 0; const n = Math.ceil(d * 1.5); for (let k = 1; k < n; k++) { const f = k / n, j = at(S.grid, Math.round(q[0] + x * f), Math.round(q[1] + y * f), Math.round(q[2] + z * f)); if (j >= 0 && j !== i && S.b[j].grp === b.grp) sh += T[S.b[j].t].armor; } const a = T[b.t].armor; todo.push([i, D * Math.pow(clamp(1 - (d - .6) / r, 0, 1), 1.2) / (1 + sh / 130) * 160 / (110 + a)]); } };
+      const list = []; const R = Math.ceil(r), X = Math.round(l[0]), Y = Math.round(l[1]), Z = Math.round(l[2]); for (let z = Z - R; z <= Z + R; z++) for (let y = Y - R; y <= Y + R; y++) for (let x = X - R; x <= X + R; x++) { const j = at(S.grid, x, y, z); if (j >= 0 && S.b[j].grp < 0) list.push(j); } scan(l, list);
+      S.turrets.forEach((t, i) => { if (!t.alive) return; if (Math.hypot(l[0] - t.x, l[2] - t.z) > t.reach + r) return; const [x, z] = S.turn(i, l[0], l[2], -1); scan([x, l[1], z], t.members); });
+      for (const [i, d] of todo) if (d > 1) S.hurt(i, d, by); if (todo.length) { const d = [S.pos[0] - p[0], S.pos[1] - p[1], S.pos[2] - p[2]], n = Math.hypot(...d) || 1, J = tnt * 900; S.impulse(p, d.map(c => c / n * J)); }
+    }
+  }
+}
+
+/* ---------- saving and sharing designs ---------- */
+const enc = new TextEncoder(), dec = new TextDecoder();
+function pack(d) { const nm = enc.encode((d.name || 'Ship').slice(0, 40)), a = [2, nm.length, ...nm]; for (const b of d.blocks) { a.push(b.t, b.x + OX, b.y, b.z + OZ, (b.r || 0) | (b.c || 0) << 4); if (b.t === 20) a.push(Math.round(b.cal / 5), Math.round(b.ch * 100), b.sh); } let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+function unpack(s) {
+  const u = Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0)); if (u[0] !== 2) throw Error('Not a ship code'); const n = u[1], name = dec.decode(u.subarray(2, 2 + n)).slice(0, 40), blocks = [], used = new Set(); let i = 2 + n;
+  while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 20, 460); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); b.sh = clamp(u[i + 2] || 0, 0, 3); i += 3; } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
+  if (!blocks.length) throw Error('This ship code is empty'); return { name: name || 'Ship', blocks };
+}
+Object.assign(IW, { VERSION: '1.1', SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+if (typeof module !== 'undefined') module.exports = IW;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
