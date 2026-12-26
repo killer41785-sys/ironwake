@@ -1,0 +1,102 @@
+{
+ "version": "1.19",
+ "app": 1,
+ "files": {
+  "index.html": [
+   4514,
+   "8f35d53b1133f8eb8b31430f3d94b2c0da8505cc6f51f7c4104fbd4c4b1ce064"
+  ],
+  "js/battle.js": [
+   42619,
+   "2f0260acca480842aa6fafbce7f5f60c41010e446c766b86cfad7d1749c77c50"
+  ],
+  "js/control.js": [
+   6010,
+   "24d722950c2418bed48eadf05accbc2572972cf348a8d161d8c621ede4027420"
+  ],
+  "js/coop.js": [
+   21443,
+   "7f2f424284dcdfd9e852f64494818734b985ad86f836ddbe9448565201fbc970"
+  ],
+  "js/designs.js": [
+   20197,
+   "49cb85c3de6d14bd4d6d927f2c355b0c4ef135da99e3a968dbc2da384fe9b0a4"
+  ],
+  "js/hitcam.js": [
+   8496,
+   "482643c373102406ad542e7ecec8f43452ba3c654219916cb94ab4a5b0316be7"
+  ],
+  "js/host.js": [
+   820,
+   "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
+  ],
+  "js/main.js": [
+   23484,
+   "fccc71f6d87b3db71f86e1c835de95b948f3008cd671303b0c9b3cad8c475843"
+  ],
+  "js/peer.js": [
+   7950,
+   "d4e33b94163ad163dad85e59d5687559c3bd5189317bcfde1973bbf20394fdf6"
+  ],
+  "js/render.js": [
+   43845,
+   "d0484b0096ca1566067ee1d7acadcd39945492eacc9b21d89a0ee493548edbb9"
+  ],
+  "js/room.js": [
+   18675,
+   "5e8edfb3cb4e77e60afea944f76b9857a6fe698ffa24966c0449b9ce20bf23d3"
+  ],
+  "js/sim.js": [
+   113464,
+   "69642b3eaf4f22804d73685c9dfd63cfc7d534d19ac64b189fb29e47e5ca6629"
+  ],
+  "js/survival.js": [
+   15136,
+   "4f75e79b47ae3fb0c07dfd78b978c9cbb4081cdb19e99a3cec2ee282fd3d9c5e"
+  ],
+  "js/workshop.js": [
+   16037,
+   "2e4edb34c21195f00670b289dca2f5082de4798f43309f737b366a07bc57469a"
+  ],
+  "js/yard.js": [
+   46354,
+   "e71208f940e0412ef485e24c61c3b008ce153d74c855e86f1b5467b5942a2c89"
+  ],
+  "style.css": [
+   16313,
+   "d1c40dd94e2d8a62608fcd0cd8a38b8c3db1866d198d1edc0817057708ebdb79"
+  ],
+  "vendor/OFL.txt": [
+   4488,
+   "848026a949190f74c899ba628fab6065b8d21d234efc8911458606330dab404d"
+  ],
+  "vendor/fonts.css": [
+   1577,
+   "197a6ce81c3361c0593d97cb3e77104341688ee5bf540e9157b39d0687a45f3d"
+  ],
+  "vendor/saira-latin-ext.woff2": [
+   25628,
+   "9083f12bb147278324e7b020db9b170e0e34502e7f325766bdc856540534784a"
+  ],
+  "vendor/saira-latin.woff2": [
+   33900,
+   "c9047370d66943643ea3768fb797922c15eec267f4066e160f4020bd1f2cf931"
+  ],
+  "vendor/saira-stencil-latin-ext.woff2": [
+   17632,
+   "572c07e1adb44127dd04c367d8a2265d76f63908e5e6fe059c86c463140c955f"
+  ],
+  "vendor/saira-stencil-latin.woff2": [
+   20764,
+   "b83e32c6ee81966c80fc61258eaed64d349aae429e22cdc269bb9c24d7cb3f1c"
+  ],
+  "vendor/three-LICENSE.txt": [
+   1117,
+   "a7fae61e96536c7fb6167ed5d93f824c685986d19c7eb7b0734c91e0a58c37a6"
+  ],
+  "vendor/three.min.js": [
+   669884,
+   "170c6789f43217c96b3170f4b42fafe135de7f7cd48497a4218f9757ee1d49fa"
+  ]
+ }
+}

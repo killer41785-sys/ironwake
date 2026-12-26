@@ -1,0 +1,20 @@
+IRONWAKE
+
+1. Unpack the whole zip into a folder (right-click it, Extract All).
+2. Open Ironwake.exe.
+
+Windows may say "Windows protected your PC", because the game is not signed.
+Click "More info", then "Run anyway".
+
+UPDATES
+Each time you start the game it gets the newest version from the game server.
+If the server is off, or you have no internet, you play the version you have.
+Co-op needs the server and the same version as your friends.
+
+YOUR SHIPS
+They are saved on this PC, apart from the ones you made in a browser.
+To bring a ship over: Hangar, copy its ship code, and paste it in the other one.
+Deleting this folder does not delete your ships.
+
+KEYS
+F11 or Alt+Enter: full screen. The rest is under Help in the game.

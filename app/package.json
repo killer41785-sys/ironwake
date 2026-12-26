@@ -1,0 +1,1 @@
+{"name":"ironwake","productName":"Ironwake","version":"1.0.0","private":true,"description":"Ironwake for Windows. Updates itself from the game server.","author":"Ironwake","main":"main.cjs","devDependencies":{"@electron/packager":"^20.3.1","electron":"^45.8.2"}}
