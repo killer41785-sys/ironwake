@@ -1,5 +1,5 @@
 // A guest launches a missile and a torpedo in a co-op game: node tests/missiles-coop.cjs
-const pw = require(process.env.PLAYWRIGHT || 'playwright'), path = require('path'), { spawn } = require('child_process'); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); };
+const pw = require('./mouse.cjs'), path = require('path'), { spawn } = require('child_process'); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); };
 const PORT = 8950 + Math.random() * 400 | 0, srv = spawn(process.execPath, [path.join(__dirname, '../server/coop.cjs')], { env: { ...process.env, PORT, WWW: '1', ORIGINS: '' }, stdio: ['ignore', 'pipe', 'inherit'] });
 srv.stdout.once('data', async () => { const b = await pw.chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu'] }), errs = []; try {
   const P = [], but = (p, t) => p.click(`#card .acts button:text-is("${t}")`), un = (p, f, t = 20000) => p.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);

@@ -1,5 +1,5 @@
 {
- "version": "1.35",
+ "version": "1.36",
  "app": 1,
  "files": {
   "index.html": [
@@ -7,8 +7,8 @@
    "51d0d30a604c8c27bccd0e905ff2b326f7ffeb28e2db22bdfb315d85d953318c"
   ],
   "js/battle.js": [
-   56826,
-   "33c77c507f1c3c8e0d3b12e092ec37e551d0f7956e217d61ff457dc830fa6445"
+   57516,
+   "5d00bebb04e40a41145758554ee2f1ca532358c88cf2c8dd2156d90584763e91"
   ],
   "js/control.js": [
    6359,
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   33713,
-   "39236a8c08d73ef2099fb643ba92bae6b505afacd5ffc9c466def7b095c91df3"
+   33786,
+   "ebdaa1924d3dc7a9d6aef320d7bb7b75bcc9d165fe3981e8d2b5a162152fe59f"
   ],
   "js/misshop.js": [
    8471,
@@ -52,7 +52,7 @@
   ],
   "js/sim.js": [
    160819,
-   "540f417235ff4852ba49b34c9c89ffa6d3da98e46731efa1a40bec139d30b959"
+   "45b1696a1d10ed6c071c43998fa6e4e66a1a22170b17f1a66482bd066cc3955c"
   ],
   "js/survival.js": [
    18963,

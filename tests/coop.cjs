@@ -1,5 +1,5 @@
 // Two players in two browsers one hosting, the connection 80 ms there and back: node tests/coop.cjs [folder for pictures]
-const pw = require(process.env.PLAYWRIGHT || 'playwright'), path = require('path'), { spawn } = require('child_process'), out = process.argv[2]; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); };
+const pw = require('./mouse.cjs'), path = require('path'), { spawn } = require('child_process'), out = process.argv[2]; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); };
 const PORT = 8500 + Math.random() * 400 | 0, FAR = PORT, wait = ms => new Promise(r => setTimeout(r, ms));
 const srv = spawn(process.execPath, [path.join(__dirname, '../server/coop.cjs')], { env: { ...process.env, PORT, WWW: '1', ORIGINS: '' }, stdio: ['ignore', 'pipe', 'inherit'] }); let slog = ''; srv.stdout.on('data', d => { slog += d; });
 // every message between the players takes 40 ms longer each way
