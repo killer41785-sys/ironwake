@@ -84,7 +84,7 @@ class Survival {
     const r = this.patch(m.b.keys(), m); let left = this.mats; const by = new Map(), out = [], q = [];
     for (const b of this.lost(m)) by.set(IW.cid(b.x, b.y, b.z), b); const near = (x, y, z) => { for (const d of IW.DIRS) { if (!IW.inGrid(x + d[0], y + d[1], z + d[2])) continue; const k = IW.cid(x + d[0], y + d[1], z + d[2]), b = by.get(k); if (b) { by.delete(k); q.push(b); } } };
     for (const b of m.b) if (b.alive) near(b.x, b.y, b.z);
-    while (q.length) { let k = 0; for (let i = 1; i < q.length; i++) if (q[i].y < q[k].y) k = i; const b = q.splice(k, 1)[0], v = valueOf(b); if (v > left) continue; left -= v; out.push({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r, c: b.c, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb, num: b.num, ms: b.ms }); near(b.x, b.y, b.z); }
+    while (q.length) { let k = 0; for (let i = 1; i < q.length; i++) if (q[i].y < q[k].y) k = i; const b = q.splice(k, 1)[0], v = valueOf(b); if (v > left) continue; left -= v; out.push({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r, c: b.c, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb, num: b.num, td: b.td, ms: b.ms }); near(b.x, b.y, b.z); }
     let n = r.n; if (out.length) { const put = m.refit(out); n += put.length; const c = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= c; r.cost += c; } return { cost: r.cost, n, left: this.bill(m) };
   }
 }
@@ -108,7 +108,7 @@ Ship.prototype.refit = function (add) { // put new blocks on a living ship and w
   const old = this.b, gunOf = new Map(this.guns.map(g => [old[g.bi], g])), yaw = new Map(this.turrets.map(t => [old[t.ring], t.yaw])), was = this.comp, wet = this.comps; let b, all, turrets, grid;
   for (let pass = 0; pass < 4; pass++) {
     const cells = new Set(add.map(k => IW.cid(k.x, k.y, k.z))); add = add.filter(k => this.grid[IW.cid(k.x, k.y, k.z)] < 0);
-    b = old.filter(k => k.alive || !cells.has(IW.cid(k.x, k.y, k.z))); const n = b.length; for (const k of add) b.push({ t: k.t, x: k.x, y: k.y, z: k.z, r: k.r || 0, c: k.c || 0, cal: k.cal, ch: k.ch, sh: k.sh, mag: k.mag, nb: k.nb, num: k.num, ms: k.ms, hp: T[k.t].hp, alive: true });
+    b = old.filter(k => k.alive || !cells.has(IW.cid(k.x, k.y, k.z))); const n = b.length; for (const k of add) b.push({ t: k.t, x: k.x, y: k.y, z: k.z, r: k.r || 0, c: k.c || 0, cal: k.cal, ch: k.ch, sh: k.sh, mag: k.mag, nb: k.nb, num: k.num, td: k.td, ms: k.ms, hp: T[k.t].hp, alive: true });
     all = b.map(k => ({ ...k, alive: true })); /* shot-away blocks still count as walls here, so a hole stays a hole and does not flood a space at once */ turrets = IW.findTurrets(all, IW.makeGrid(all)); b.forEach((k, i) => { k.grp = all[i].grp; }); grid = IW.makeGrid(b);
     const loose = new Set(IW.looseBlocks(b, grid, turrets)), bad = new Set(); for (let i = n; i < b.length; i++) if (loose.has(i)) bad.add(i - n); if (!bad.size) break; add = add.filter((k, i) => !bad.has(i));
   }
