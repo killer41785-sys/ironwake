@@ -7,13 +7,13 @@ const FOG = new C3('#bfc9c9'), SUN = new V3(-.55, .42, .5).normalize();
 /* ---------- textures ---------- */
 const tex = (draw, s = 128) => { const c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d'); draw(g, s); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const speck = (g, s, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; const w = 2 + Math.random() * 14; g.fillRect(Math.random() * s, Math.random() * s, w, 1 + Math.random() * 3); } };
-const plate = (bolts, edge) => tex((g, s) => { g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, s, s); speck(g, s, 90, .06); g.strokeStyle = `rgba(0,0,0,${edge})`; g.lineWidth = 4; g.strokeRect(0, 0, s, s); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.5; g.strokeRect(3.5, 3.5, s - 7, s - 7);
-  g.fillStyle = 'rgba(0,0,0,.32)'; for (let i = 0; i < bolts; i++) { const q = 12 + i * (s - 24) / (bolts - 1); for (const [x, y] of [[q, 12], [q, s - 12], [12, q], [s - 12, q]]) { g.beginPath(); g.arc(x, y, bolts > 4 ? 2.2 : 4, 0, 7); g.fill(); } } });
+/* hull textures run on from block to block, so they have no edges of their own: hullMat draws those where a piece ends */
+const wrapped = (g, s, x, y, w, h) => { for (const a of [0, -s]) for (const b of [0, -s]) g.fillRect(x + a, y + b, w, h); };
+const skin = (n, a, streak) => { const t = tex((g, s) => { g.fillStyle = '#e4e4e4'; g.fillRect(0, 0, s, s); for (let i = 0; i < 60; i++) { const r = 30 + Math.random() * 90, x = Math.random() * s, y = Math.random() * s, v = Math.random() < .5 ? 0 : 255; for (const p of [0, -s, s]) for (const q of [0, -s, s]) { const h = g.createRadialGradient(x + p, y + q, 0, x + p, y + q, r); h.addColorStop(0, `rgba(${v},${v},${v},${a * .8})`); h.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = h; g.fillRect(x + p - r, y + q - r, 2 * r, 2 * r); } } for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; wrapped(g, s, Math.random() * s, Math.random() * s, 1 + Math.random() * 9, 1 + Math.random() * 2); } for (let i = 0; i < streak; i++) { g.fillStyle = `rgba(70,45,30,${Math.random() * .07})`; wrapped(g, s, Math.random() * s, Math.random() * s, 1 + Math.random() * 3, 20 + Math.random() * 90); } }, 512); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 const TX = {
   wood: tex((g, s) => { g.fillStyle = '#e8ddcc'; g.fillRect(0, 0, s, s); for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(90,50,20,${.06 + Math.random() * .14})`; g.fillRect(0, i * s / 4, s, s / 4); g.fillStyle = 'rgba(40,20,5,.5)'; g.fillRect(0, i * s / 4, s, 2); for (let k = 0; k < 7; k++) { g.fillStyle = 'rgba(80,40,10,.13)'; g.fillRect(0, i * s / 4 + Math.random() * s / 4, s, 1); } } }),
-  alloy: plate(3, .3), steel: plate(6, .38), armor: plate(4, .6),
-  cork: tex((g, s) => { g.fillStyle = '#e4d6bd'; g.fillRect(0, 0, s, s); speck(g, s, 500, .16); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.strokeRect(0, 0, s, s); }),
-  cabin: tex((g, s) => { g.fillStyle = '#f0f0ec'; g.fillRect(0, 0, s, s); speck(g, s, 60, .05); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 2; g.strokeRect(0, 0, s, s); g.fillStyle = '#6b7072'; g.beginPath(); g.arc(s / 2, s * .42, 21, 0, 7); g.fill(); g.fillStyle = '#1d2a2e'; g.beginPath(); g.arc(s / 2, s * .42, 15, 0, 7); g.fill(); g.fillStyle = 'rgba(200,230,235,.5)'; g.beginPath(); g.arc(s / 2 - 5, s * .42 - 5, 5, 0, 7); g.fill(); })
+  alloy: skin(1600, .04, 40), steel: skin(2200, .05, 160), armor: skin(2600, .07, 90), cork: skin(9000, .2, 0),
+  cabin: tex((g, s) => { g.fillStyle = '#f0f0ec'; g.fillRect(0, 0, s, s); speck(g, s, 60, .05); g.fillStyle = '#6b7072'; g.beginPath(); g.arc(s / 2, s * .42, 21, 0, 7); g.fill(); g.fillStyle = '#1d2a2e'; g.beginPath(); g.arc(s / 2, s * .42, 15, 0, 7); g.fill(); g.fillStyle = 'rgba(200,230,235,.5)'; g.beginPath(); g.arc(s / 2 - 5, s * .42 - 5, 5, 0, 7); g.fill(); })
 };
 
 /* ---------- block shapes ---------- */
@@ -74,9 +74,40 @@ const SHAPES = {
 };
 const ringShape = r => [[box(1, 1, 1), S], [cylY(r + .42, .16, 0, .5, 0, r + .42, 40), K], [cylY(r + .3, .2, 0, .5, 0, r + .3, 40), '#8b9492']];
 SHAPES.ringS = ringShape(1); SHAPES.ringM = ringShape(2); SHAPES.ringL = ringShape(3);
+/* Hull blocks of the same kind and paint look like one piece. tint() packs six bits into the colour of each block, one for each of DIRS as the block itself sees them:
+   the same stuff goes on there. Where it does not, the edge gets a seam, a rounded corner and rivets. big = the texture is laid over the whole ship, not each block. */
+const EDGES = { wood: [.5, 0, 0, 0], cork: [.35, 0, 0, 1], cabin: [.4, 0, 0, 0], alloy: [.45, .5, .02, 1], steel: [.55, .25, .017, 1], armor: [.7, .3334, .03, 1] }; // how dark, a rivet every so many metres (0 = none), its size, big
+function hullMat(k, wedge) {
+  const soft = k === 'wood' || k === 'cork', m = new THREE.MeshStandardMaterial({ map: TX[k], roughness: soft ? .9 : .6, metalness: soft || k === 'cabin' ? 0 : .35 }), [dark, bolt, rad, big] = EDGES[k], f = v => v.toFixed(4);
+  m.clone = () => hullMat(k, wedge); m.customProgramCacheKey = () => 'hull-' + k + (wedge ? 'W' : '');
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 hL,hN,hX,hY,hZ;varying float hM;').replace('#include <color_vertex>', `#include <color_vertex>
+hM=0.;mat3 hR=mat3(1.);vec3 hW=position;
+#ifdef USE_INSTANCING_COLOR
+hM=floor(instanceColor.x/4.);vColor.x=instanceColor.x-4.*hM;
+#endif
+#ifdef USE_INSTANCING
+hR=mat3(instanceMatrix);hW=(instanceMatrix*vec4(position,1.)).xyz;
+#endif
+hL=position;hN=normal;hX=normalMatrix*hR[0];hY=normalMatrix*hR[1];hZ=normalMatrix*hR[2];
+${big ? 'vec3 hA=abs(hR*normal);vMapUv=(hA.y>.6?hW.xz:hA.x>hA.z?hW.zy:hW.xy)/8.;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 hL,hN,hX,hY,hZ;varying float hM;vec3 hB;float hK,hI;
+void hEdge(vec3 n,vec3 d,float bit,float dist){if(mod(floor(floor(hM+.5)/bit),2.)>.5)return;float a=fwidth(dist);hK=max(hK,1.-smoothstep(.012,.02+a,dist));hB+=d*(1.-smoothstep(0.,.055+a,dist));
+${bolt ? `float t=dot(hL,normalize(cross(n,d)))+.5;vec2 q=vec2((fract(t/${f(bolt)})-.5)*${f(bolt)},dist-.095);float r=length(q),b=max(fwidth(t),a);hI=max(hI,(1.-smoothstep(${f(rad)},${f(rad)}+b*1.2,r))*clamp(1.4-b*28.,0.,1.));` : ''}}`)
+      .replace('#include <map_fragment>', k === 'cabin' ? 'if(abs(hN.y)<.5){\n#include <map_fragment>\n}else diffuseColor.rgb*=vec3(.86,.86,.83);' : '#include <map_fragment>').replace('#include <color_fragment>', `#include <color_fragment>
+hB=vec3(0.);hK=hI=0.;{vec3 n=normalize(hN),g=abs(n);
+${wedge ? `if(g.x<.5&&g.y>.5&&g.z>.5){hEdge(n,vec3(1.,0.,0.),2.,.5-hL.x);hEdge(n,vec3(-1.,0.,0.),8.,.5+hL.x);hEdge(n,vec3(0.,.7,.7),1.,(.5-hL.z)*1.414);hEdge(n,vec3(0.,-.7,-.7),32.,(.5+hL.z)*1.414);}
+else if(g.x>.5){hEdge(n,vec3(0.,0.,1.),1.,.5-hL.z);hEdge(n,vec3(0.,-1.,0.),32.,.5+hL.y);hEdge(n,vec3(0.,.707,-.707),64.,(hL.z-hL.y)*.707);}else` : ''}
+{if(g.z<.5){hEdge(n,vec3(0.,0.,1.),1.,.5-hL.z);hEdge(n,vec3(0.,0.,-1.),4.,.5+hL.z);}if(g.x<.5){hEdge(n,vec3(1.,0.,0.),2.,.5-hL.x);hEdge(n,vec3(-1.,0.,0.),8.,.5+hL.x);}if(g.y<.5){hEdge(n,vec3(0.,1.,0.),16.,.5-hL.y);hEdge(n,vec3(0.,-1.,0.),32.,.5+hL.y);}}
+diffuseColor.rgb*=(1.-${f(dark)}*hK)*(1.-.38*hI);}`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(hX*hB.x+hY*hB.y+hZ*hB.z)*.75);');
+  };
+  return m;
+}
 const BASE = { wood: '#a87a4c', alloy: '#b4bcba', steel: '#7f8a8e', armor: '#565f63', cork: '#b99566', cabin: '#d3d6cd' };
 const GEO = {}, MAT = {}, isHull = k => k in BASE;
-for (let id = 1; id < 64; id++) { const t = T[id]; if (!t) continue; const b = t.key.replace('W', ''); if (t.wedge || isHull(t.key)) { GEO[id] = t.wedge ? wedgeGeo : cube; MAT[id] = MAT[b] || (MAT[b] = new THREE.MeshStandardMaterial({ map: TX[b], roughness: b === 'wood' || b === 'cork' ? .9 : .6, metalness: b === 'wood' || b === 'cork' || b === 'cabin' ? 0 : .35, side: t.wedge ? THREE.FrontSide : THREE.FrontSide })); } else { GEO[id] = merge(SHAPES[t.key]); MAT[id] = MAT.part || (MAT.part = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35 })); } }
+for (let id = 1; id < 64; id++) { const t = T[id]; if (!t) continue; const b = t.key.replace('W', ''); if (t.wedge || isHull(t.key)) { GEO[id] = t.wedge ? wedgeGeo : cube; MAT[id] = MAT[t.key] || (MAT[t.key] = hullMat(b, t.wedge)); } else { GEO[id] = merge(SHAPES[t.key]); MAT[id] = MAT.part || (MAT.part = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35 })); } }
 const PIPES = {}; // an exhaust pipe takes its shape from what it is joined to. mask = one bit for each of DIRS
 function pipeGeo(m) { if (!m) m = 48; if ([1, 2, 4, 8, 16, 32].includes(m)) m |= m === 16 ? 32 : m === 32 ? 16 : m < 4 ? m << 2 : m >> 2; /* one joint: a straight piece with an open end */ if (PIPES[m]) return PIPES[m];
   const C = '#7a5a48', p = [[new THREE.SphereGeometry(.26, 14, 10), C]]; DIRS.forEach((d, i) => { if (!(m >> i & 1)) return; const f = d[0] ? cylX : d[1] ? cylY : cylZ, at = v => d.map(q => q * v); p.push([f(.24, .5, ...at(.25)), C], [f(.33, .1, ...at(.45)), S]); }); return PIPES[m] = merge(p); }
@@ -84,6 +115,7 @@ const pipeMask = (b, grid, B) => { let m = 0; DIRS.forEach((d, i) => { const x =
 const gunMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .55 });
 const ROT4 = [0, 1, 2, 3].map(i => new Q4().setFromAxisAngle(new V3(0, 1, 0), i * Math.PI / 2));
 const ROTW = WEDGES.map(([a, b]) => { const z = new V3(...DIRS[a]), y = new V3(...DIRS[b]).negate(), x = new V3().crossVectors(y, z); return new Q4().setFromRotationMatrix(new M4().makeBasis(x, y, z)); });
+const FACES = WEDGES.map((_, r) => DIRS.map(d => { const v = new V3(...d).applyQuaternion(ROTW[r]); return [Math.round(v.x), Math.round(v.y), Math.round(v.z)]; })); // where each side of a slope points on the ship
 const rotOf = b => T[b.t].wedge ? ROTW[b.r] : T[b.t].rots === 4 ? ROT4[b.r & 3] : ROT4[0];
 function gunGeo(cal, n, kinds, nb = 6) { // one continuous tapered barrel, or six around a drum. kinds = the type of each metre, from the firing piece out
   const has = t => kinds.includes(t), end = kinds[n - 1], brake = end === 22, rot = has(50), wide = kinds.reduce((a, t) => a + (t === 46 ? 1.35 : t === 45 ? .8 : 1), 0) / n, L = n + .55, out = [];
@@ -98,7 +130,7 @@ function gunGeo(cal, n, kinds, nb = 6) { // one continuous tapered barrel, or si
 const _q = new Q4(), UP = new V3(0, 1, 0), _m = new M4(), _p = new V3(), _s = new V3(1, 1, 1), _c = new C3(), ZERO = new M4().makeScale(0, 0, 0);
 class ShipView {
   constructor(scene, data, opt = {}) { // data: {b|blocks, turrets, guns, grid}
-    this.d = data; this.b = data.b || data.blocks; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root); this.cut = opt.cut === undefined ? 99 : opt.cut; this.wl = opt.wl; this.slots = new Array(this.b.length); this.hp = new Float32Array(this.b.length); this.t = 0;
+    this.d = data; this.b = data.b || data.blocks; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root); this.cut = opt.cut === undefined ? 99 : opt.cut; this.wl = opt.wl; this.slots = new Array(this.b.length); this.hp = new Float32Array(this.b.length); this.t = 0; this.lines = !!opt.lines; this.f = new Float32Array(this.b.length).fill(1); this.pc = this.b.map(b => b.c || 0);
     const own = new Set(); for (const g of data.guns) for (const i of g.barrels) own.add(i); this.own = own; this.mounts = data.turrets.map(t => { const g = new THREE.Group(); g.position.set(t.x, 0, t.z); this.body.add(g); return g; });
     const lots = new Map(); this.b.forEach((b, i) => { if (b.alive === false || b.y > this.cut) return; this.hp[i] = b.hp === undefined ? 1e9 : b.hp; if (own.has(i)) return; const pm = b.t === 44 ? pipeMask(b, data.grid, this.b) : 0, k = (b.grp * 100 + b.t) * 64 + pm; let l = lots.get(k); if (!l) lots.set(k, l = { grp: b.grp, t: b.t, pm, list: [] }); l.list.push(i); });
     for (const l of lots.values()) { const m = new THREE.InstancedMesh(l.t === 44 ? pipeGeo(l.pm) : GEO[l.t], MAT[l.t], l.list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const o = l.grp >= 0 ? data.turrets[l.grp] : { x: 0, z: 0 };
@@ -107,8 +139,11 @@ class ShipView {
   }
   seen(i) { const b = this.b[i]; if (!isHull(T[b.t].key) || b.grp >= 0) return true; for (const e of DIRS) { const x = b.x + e[0], y = b.y + e[1], z = b.z + e[2]; if (!inGrid(x, y, z) || y > this.cut) return true; const j = this.d.grid[cid(x, y, z)]; if (j < 0 || this.b[j].grp >= 0 || !isHull(T[this.b[j].t].key)) return true; } return false; }
   place(i) { const s = this.slots[i]; if (!s) return; const b = this.b[i]; _m.compose(_p.set(b.x - s[2].x, b.y, b.z - s[2].z), rotOf(b), _s); s[0].setMatrixAt(s[1], _m); s[0].instanceMatrix.needsUpdate = true; }
-  tint(i, f) { const s = this.slots[i]; if (!s) return; const b = this.b[i], k = T[b.t].key.replace('W', ''); if (b.c) _c.set(PAINTS[b.c]); else if (isHull(k)) { _c.set(BASE[k]); if (this.wl != null && b.grp < 0 && k !== 'wood' && k !== 'cork' && k !== 'cabin') { if (b.y < Math.round(this.wl)) _c.set('#71302a'); else if (b.y === Math.round(this.wl)) _c.set('#2b2f30'); } } else _c.set('#ffffff'); const h = ((b.x * 7 + b.y * 13 + b.z * 31) & 7) / 7; _c.multiplyScalar((.93 + h * .1) * f); s[0].setColorAt(s[1], _c); s[0].instanceColor.needsUpdate = true; }
-  gone(i) { const s = this.slots[i]; if (s) { s[0].setMatrixAt(s[1], ZERO); s[0].instanceMatrix.needsUpdate = true; } const b = this.b[i]; for (const e of DIRS) { const x = b.x + e[0], y = b.y + e[1], z = b.z + e[2]; if (!inGrid(x, y, z)) continue; const j = this.d.grid[cid(x, y, z)]; if (j >= 0) this.place(j); } if (this.own.has(i)) this.regun = true; }
+  joins(i) { // the sides where the same block goes on, one bit for each of DIRS
+    const b = this.b[i], t = T[b.t], k = t.key.replace('W', ''); if (this.lines || !isHull(k)) return 0; let m = 0; (t.wedge ? FACES[b.r] : DIRS).forEach((e, n) => { const x = b.x + e[0], y = b.y + e[1], z = b.z + e[2]; if (!inGrid(x, y, z) || y > this.cut) return; const j = this.d.grid[cid(x, y, z)], o = j >= 0 && this.b[j]; if (o && o.alive !== false && o.grp === b.grp && (o.c || 0) === (b.c || 0) && T[o.t].key.replace('W', '') === k) m |= 1 << n; }); return m; }
+  near(i) { const b = this.b[i]; for (const e of DIRS) { const x = b.x + e[0], y = b.y + e[1], z = b.z + e[2], j = inGrid(x, y, z) ? this.d.grid[cid(x, y, z)] : -1; if (j >= 0) this.tint(j, this.f[j]); } }
+  tint(i, f) { const s = this.slots[i]; this.f[i] = f; if (!s) return; const b = this.b[i], k = T[b.t].key.replace('W', ''); if ((b.c || 0) !== this.pc[i]) { this.pc[i] = b.c || 0; this.near(i); } if (b.c) _c.set(PAINTS[b.c]); else if (isHull(k)) { _c.set(BASE[k]); if (this.wl != null && b.grp < 0 && k !== 'wood' && k !== 'cork' && k !== 'cabin') { if (b.y < Math.round(this.wl)) _c.set('#71302a'); else if (b.y === Math.round(this.wl)) _c.set('#2b2f30'); } } else _c.set('#ffffff'); const h = ((b.x * 7 + b.y * 13 + b.z * 31) & 7) / 7; _c.multiplyScalar((isHull(k) && !this.lines ? .98 : .93 + h * .1) * f); if (isHull(k)) _c.r += 4 * this.joins(i); s[0].setColorAt(s[1], _c); s[0].instanceColor.needsUpdate = true; }
+  gone(i) { const s = this.slots[i]; if (s) { s[0].setMatrixAt(s[1], ZERO); s[0].instanceMatrix.needsUpdate = true; } const b = this.b[i]; for (const e of DIRS) { const x = b.x + e[0], y = b.y + e[1], z = b.z + e[2]; if (!inGrid(x, y, z)) continue; const j = this.d.grid[cid(x, y, z)]; if (j >= 0) { this.place(j); this.tint(j, this.f[j]); } } if (this.own.has(i)) this.regun = true; }
   syncGuns() { this.regun = false; const live = new Set(); for (const g of this.d.guns) { live.add(g.bi); const on = g.barrels.filter(i => this.b[i].alive !== false).map(i => this.b[i].t), n = on.length, key = g.p.cal + '|' + on + '|' + g.p.nb; let v = this.gunViews.get(g.bi); if (!v) { v = { o: new THREE.Group() }; v.o.rotation.order = 'YXZ'; const t = g.grp >= 0 ? this.d.turrets[g.grp] : { x: 0, z: 0 }; v.o.position.set(g.x - t.x, g.y, g.z - t.z); (g.grp >= 0 ? this.mounts[g.grp] : this.body).add(v.o); this.gunViews.set(g.bi, v); } if (v.key !== key) { if (v.m) { v.o.remove(v.m); v.m.geometry.dispose(); } v.m = null; if (n && g.y <= this.cut) { v.m = new THREE.Mesh(gunGeo(g.p.cal, n, on, g.p.nb), gunMat); v.m.castShadow = true; v.o.add(v.m); } v.key = key; } v.o.visible = true; } for (const [i, v] of this.gunViews) if (!live.has(i)) v.o.visible = false; }
   sync(dt) { const s = this.d; if (s.pos) { this.root.position.set(...s.pos); this.root.quaternion.set(...s.q); this.body.position.set(-s.com[0], -s.com[1], -s.com[2]); }
     s.turrets.forEach((t, i) => { this.mounts[i].rotation.y = t.yaw; }); if (this.regun) this.syncGuns();

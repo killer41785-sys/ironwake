@@ -1,14 +1,14 @@
 {
- "version": "1.19",
+ "version": "1.20",
  "app": 1,
  "files": {
   "index.html": [
-   4514,
-   "8f35d53b1133f8eb8b31430f3d94b2c0da8505cc6f51f7c4104fbd4c4b1ce064"
+   4637,
+   "c0f53841d469f3495948d23614f3b40cc6d0ecdcaa3b3bab189fbb62097096eb"
   ],
   "js/battle.js": [
-   42619,
-   "2f0260acca480842aa6fafbce7f5f60c41010e446c766b86cfad7d1749c77c50"
+   42682,
+   "1ddfe8d45c6b5cb58bc2b3657117d0c22a47724f5de7e8acf3c53f0e8006370c"
   ],
   "js/control.js": [
    6010,
@@ -31,16 +31,16 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   23484,
-   "fccc71f6d87b3db71f86e1c835de95b948f3008cd671303b0c9b3cad8c475843"
+   23613,
+   "c40eeb3afd8ea6f9ff05611dac852e633bb4f54d0962e50c75fb8157761065e2"
   ],
   "js/peer.js": [
    7950,
    "d4e33b94163ad163dad85e59d5687559c3bd5189317bcfde1973bbf20394fdf6"
   ],
   "js/render.js": [
-   43845,
-   "d0484b0096ca1566067ee1d7acadcd39945492eacc9b21d89a0ee493548edbb9"
+   48706,
+   "8a0d26110913ef240265876b8f1982cdb5d6e4394ab2698d4c86f290872c8e2c"
   ],
   "js/room.js": [
    18675,
@@ -48,7 +48,7 @@
   ],
   "js/sim.js": [
    113464,
-   "69642b3eaf4f22804d73685c9dfd63cfc7d534d19ac64b189fb29e47e5ca6629"
+   "b0b3bd7956c3f40edbf666719e152e057201a937846b8988eccfd502eb43e92b"
   ],
   "js/survival.js": [
    15136,
@@ -59,12 +59,12 @@
    "2e4edb34c21195f00670b289dca2f5082de4798f43309f737b366a07bc57469a"
   ],
   "js/yard.js": [
-   46354,
-   "e71208f940e0412ef485e24c61c3b008ce153d74c855e86f1b5467b5942a2c89"
+   46606,
+   "b2a9dc8229ff16cdd591e80ac807a860b8818cee9b388eae7b4c4faa279c9c8d"
   ],
   "style.css": [
-   16313,
-   "d1c40dd94e2d8a62608fcd0cd8a38b8c3db1866d198d1edc0817057708ebdb79"
+   16312,
+   "65625b47df2cfde61488dbcd300c220abaa629cde4148ccf0d7e15cfd653b2b3"
   ],
   "vendor/OFL.txt": [
    4488,

@@ -9,7 +9,7 @@ class Battle {
   settle() { // the fight stands still while you build alone, so what you cut loose has to fall off now
     const m = this.me; if (this.building && !this.W.remote && m.dirty) m.rebuild(); }
   redraw(cut) { // the ship has changed: draw it anew
-    const m = this.me, y = IW.yard; if (this.building) y.detach(); if (cut !== undefined) this.cut = cut; const i = this.views.indexOf(m.view); m.view.drop(); const v = new IW.ShipView(this.st.s, m, { wl: this.myWl, cut: this.building ? this.cut : 99 }); m.view = v; this.views[i] = v; m.b.forEach((b, j) => { if (b.alive && b.hp < T[b.t].hp - 1) v.tint(j, .35 + .6 * b.hp / T[b.t].hp); }); v.sync(0); if (this.building) y.attach(); }
+    const m = this.me, y = IW.yard; if (this.building) y.detach(); if (cut !== undefined) this.cut = cut; const i = this.views.indexOf(m.view); m.view.drop(); const v = new IW.ShipView(this.st.s, m, { wl: this.myWl, cut: this.building ? this.cut : 99, lines: this.building && document.getElementById('bl').checked }); m.view = v; this.views[i] = v; m.b.forEach((b, j) => { if (b.alive && b.hp < T[b.t].hp - 1) v.tint(j, .35 + .6 * b.hp / T[b.t].hp); }); v.sync(0); if (this.building) y.attach(); }
   changed() { this.settle(); this.redraw(); if (this.building) IW.yard.syncLive(); this.hud(); }
   build(list) { this.built('build', this.sv.build(list)); }
   scrap(set) { this.built('scrap', this.sv.scrap(set)); }

@@ -25,7 +25,7 @@ header h1{font-size:25px;margin-right:8px}#ver{display:block;font:500 12px/1.2 "
 #items .sw{height:46px;width:100%;border-radius:2px;border:1px solid #0003}
 #items .wide{grid-column:1/-1}
 #desc{margin:0;padding:8px 10px;border-top:1px solid var(--line);font-size:13px;min-height:76px;color:var(--mid)}#desc b{color:var(--ink);display:block}
-footer{grid-column:1/-1;justify-self:center;display:flex;gap:18px;align-items:center;padding:6px 14px;margin-bottom:10px;border-radius:4px;flex-wrap:wrap;justify-content:center;font-size:14px;max-width:calc(100% - 20px);box-shadow:0 2px 12px #0003}footer label{display:flex;gap:8px;align-items:center}#cut{width:130px}#cuto{width:26px}#hint{color:var(--mid)}
+footer{grid-column:1/-1;justify-self:center;display:flex;gap:14px;align-items:center;padding:6px 14px;margin-bottom:10px;border-radius:4px;flex-wrap:wrap;justify-content:center;font-size:14px;max-width:calc(100% - 20px);box-shadow:0 2px 12px #0003}footer label{display:flex;gap:8px;align-items:center}#cut{width:90px}#cuto{width:26px}#hint{color:var(--mid)}
 #info h2{font-size:19px;margin:0 0 7px}#info h2:not(:first-child){margin-top:16px}
 dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin:0}dt{color:var(--mid)}dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .warn{margin:9px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.3}.warn li{background:var(--red);color:#fff;padding:6px 9px;border-radius:3px;margin-top:4px}.warn.ok li{background:var(--sea)}
