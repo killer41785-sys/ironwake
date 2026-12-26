@@ -39,7 +39,7 @@ def(14, 'prop', 'Propeller', 'Machinery', 1500, 30, 110, 40, 'Turns up to 2.5 MW
 def(15, 'rudder', 'Rudder', 'Machinery', 800, 20, 80, 20, 'Steers using water flow, so it works best far aft and near a propeller.', { vol: .2, thin: 1 });
 def(16, 'pump', 'Bilge pump', 'Machinery', 900, 15, 60, 20, 'Pumps 0.4 m³ of flood water a second while the engines run.');
 
-def(20, 'breech', 'Firing piece', 'Guns', 1000, 60, 170, 80, 'The heart of a gun. Sets calibre, charge and shell. Put barrels in front of it. Takes up to 200 mm by itself.', { rots: 4, gun: 1 });
+def(20, 'breech', 'Firing piece', 'Guns', 1000, 60, 170, 80, 'The heart of a gun. Sets calibre, charge, shell and the number of barrels. Put barrels in front of it. Takes up to 200 mm by itself.', { rots: 4, gun: 1 });
 def(21, 'barrel', 'Barrel', 'Guns', 60, 40, 130, 15, '1 m of barrel, up to 400 mm. Longer means faster, flatter, more accurate shells.', { gunBarrel: 1, max: 400, vol: 0, thin: 1, rots: 4 });
 def(22, 'brake', 'Muzzle brake', 'Guns', 120, 40, 110, 25, 'Goes on the end of the barrel. Cuts recoil by 40%.', { gunBarrel: 1, vol: 0, thin: 1, rots: 4 });
 def(23, 'loader', 'Autoloader', 'Guns', 1500, 20, 80, 50, 'Each one speeds up reloading. Big shells need several.', { gun: 1 });
@@ -57,7 +57,7 @@ def(47, 'jacket', 'Water-cooled barrel', 'Guns', 150, 25, 100, 30, '1 m of barre
 def(48, 'evac', 'Barrel evacuator', 'Guns', 90, 35, 110, 35, 'Goes anywhere in the barrel. Pulls the gases out through the muzzle. Without one they blow back into the firing piece and slow the loading. Fires 8% faster and kicks 8% less.', { ...BAR, max: 1000 });
 def(49, 'boost', 'Muzzle booster', 'Guns', 110, 40, 110, 40, 'Goes on the end of the barrel instead of a brake. Shells leave 8% faster, but the gun kicks 25% more.', { ...BAR, max: 1000 });
 def(50, 'rotary', 'Rotary drum', 'Guns', 700, 40, 150, 140, 'Put it between the firing piece and the barrels. Makes 2 to 8 turning barrels, 6 to start with: more barrels fire faster and stay cooler. Six give 5 times the rate of fire. Heavier, spreads a little more, and needs a moment to spin up.', { ...BAR, max: 1000 });
-def(51, 'chamber', 'Breech block', 'Guns', 2500, 120, 260, 60, 'Lets a gun take a bigger calibre. One gives 280 mm, 3 give 400 mm, 8 give 600 mm and 24 give 1,000 mm. Linked guns share them.', { gun: 1 });
+def(51, 'chamber', 'Breech block', 'Guns', 2500, 120, 260, 60, 'Lets a gun take a bigger calibre. One gives 280 mm, 3 give 400 mm, 8 give 600 mm and 24 give 1,000 mm. A gun with more barrels needs more of them, but a rotary drum feeds up to 6 barrels without extra. Linked guns share them.', { gun: 1 });
 def(52, 'drive', 'Loader drive', 'Guns', 1400, 20, 80, 70, 'A motor for the autoloaders. Each one makes them 40% faster. Needs an autoloader for every drive.', { gun: 1 });
 def(53, 'motor', 'Turning motor', 'Guns', 1100, 25, 90, 45, 'The gun turns and raises 35% faster for each one, up to 3 times as fast. Good for heavy turrets.', { gun: 1 });
 def(54, 'shop', 'Shell workshop', 'Guns', 1800, 30, 110, 100, 'Lets every gun on the ship fire customized rounds. One is enough, and it can go anywhere. Without it the guns load the nearest standard shell.');
@@ -142,7 +142,7 @@ const valueOf = b => b.t === 20 ? Math.max(20, Math.round(80 * Math.pow((b.cal |
 const blockMass = b => {
   const t = T[b.t], c = (b.real || b.cal || 100) / 1000;
   if (b.t === 20) return t.mass + 40000 * c * c;
-  if (t.gunBarrel) return t.mass + 13800 * c * c * (t.bore || 1) * (b.six ? b.six * 2.5 / 6 : 1);
+  if (t.gunBarrel) return t.mass + 13800 * c * c * (t.bore || 1) * (b.many || 1);
   return t.mass;
 };
 
@@ -160,25 +160,29 @@ function loadGun(g, shop) { // work out every shell in the list; g.s is always t
   g.L = magOf(g.p).map(q => { const sh = shop ? q.sh : plain(q.sh); return { sh, n: q.n, s: gunStats({ ...g.p, sh }) }; }); g.seq = []; g.L.forEach((q, i) => { for (let k = 0; k < q.n; k++) g.seq.push(i); });
   g.kg = g.seq.reduce((a, i) => a + g.L[i].s.m + g.L[i].s.mp, 0) / g.seq.length; if (g.L.length > 1) { const r = Math.max(3, Math.floor((400 + 4000 * g.p.ammo) / g.kg)); for (const q of g.L) q.s.rounds = r; } g.k = 0; g.s = g.L[0].s;
 }
+const MB = 4; // the most barrels a gun without a rotary drum can have
+const nbOf = (b, rot) => rot ? (b.nb > 1 ? clamp(b.nb, 2, 8) : 6) : b.nb > 1 && b.nb <= MB ? b.nb : 1; // a gun that lost its drum goes back to one
+const breechShare = p => p.rot ? Math.max(1, p.nb / 6) : p.nb; // how many barrels' worth of breech a gun needs: a rotary drum feeds up to 6 from one
+const needBlocks = (cal, share, guns = 1) => Math.max(0, Math.ceil(((cal / 200) ** 2 * share - 1) * guns - 1e-6)); // breech blocks for that many barrels of that calibre
 const GAS = .16; // how much of the firing piece one shot fills with gas
 function gunStats(p) {
-  const six = p.nb || 6, fL = p.fL || 0, fH = p.fH || 0, fJ = p.fJ || 0, drive = Math.min(p.drive || 0, p.load);
+  const six = p.rot ? p.nb || 6 : 1, mb = p.rot ? 1 : clamp(p.nb || 1, 1, MB), fL = p.fL || 0, fH = p.fH || 0, fJ = p.fJ || 0, drive = Math.min(p.drive || 0, p.load);
   const cal = p.cal / 1000, A = Math.PI * cal * cal / 4, Q = shellSpec(p.sh), len = Q.len / 100, x = Q.x, on = b => !!(x & b);
   const fill = Q.fill / 100 * (on(4) ? .9 : 1) * (on(8) ? .67 : 1) * (on(16) ? .75 : 1) * (on(32) ? .8 : 1), S = { m: [1 - Q.fill / 70, 1 - Q.fill / 100, .8 - Q.fill / 100, .95 - Q.fill / 200, .3, .8, .8][Q.b] * len, pen: [1 - .04 * Q.fill, .25 - .002 * Q.fill, .2, .1, 2.8 - .1 * Q.fill, .1, .1][Q.b] * (on(2) ? .96 : 1) };
   const m = 13 * Math.pow(p.cal / 100, 3) * S.m, mp = .35 * p.ch * 13 * Math.pow(p.cal / 100, 3);
   const L = Math.max(.5, p.n), Vc = mp / 700;
   const eff = 1 - Math.pow(Vc / (Vc + A * L), .25);            // gas expands down the bore
   const v0 = Math.sqrt(2 * mp * 4e6 * eff / (m + mp / 3)) * (p.boost ? 1.08 : 1);
-  const g = { cal: p.cal, sh: p.sh, nb: six, n: p.n, m, mp, v0, k: .5 * AIR * .3 * A / m * (Q.b === 4 ? .12 : 1) * (on(1) ? 1.08 : 1) * (on(2) ? .8 : 1) * (on(4) ? .7 : 1), A, b: Q.b, f: Q.f, v: Q.v, pk: S.pen, cap: on(1), tandem: on(32), df: Q.b === 4 ? .35 : 1, ra: on(8) ? 120 : 0, spec: Q };
+  const g = { cal: p.cal, sh: p.sh, nb: p.rot ? six : mb, n: p.n, m, mp, v0, k: .5 * AIR * .3 * A / m * (Q.b === 4 ? .12 : 1) * (on(1) ? 1.08 : 1) * (on(2) ? .8 : 1) * (on(4) ? .7 : 1), A, b: Q.b, f: Q.f, v: Q.v, pk: S.pen, cap: on(1), tandem: on(32), df: Q.b === 4 ? .35 : 1, ra: on(8) ? 120 : 0, spec: Q };
   g.impulse = (m * v0 + mp * 1300) * (p.brake ? .6 : 1) * (p.boost ? 1.25 : 1) * (p.evac ? .92 : 1);
-  g.reload = Math.max(p.rot ? Math.max(1 / 60, .12 / six) : .12, 3 * Math.pow(p.cal / 100, 1.6) * Math.sqrt(len) * (.75 + .25 * p.ch) / (1 + .6 * p.load * Math.min(1, 120 / p.cal)) / (1 + .4 * drive) / (p.rot ? six * 5 / 6 : 1) / (p.evac ? 1.08 : 1));
+  g.reload = Math.max(p.rot ? Math.max(1 / 60, .12 / six) : .12 / mb, 3 * Math.pow(p.cal / 100, 1.6) * Math.sqrt(len) * (.75 + .25 * p.ch) / (1 + .6 * p.load * Math.min(1, 120 / p.cal)) / (1 + .4 * drive) / (p.rot ? six * 5 / 6 : 1 + .6 * (mb - 1)) /* barrels fire in turn while the others load */ / (p.evac ? 1.08 : 1));
   g.rounds = Math.max(3, Math.floor((400 + 4000 * p.ammo) / (m + mp)));
-  g.heat = 42 * p.ch * Math.pow(p.cal / 120, .55) * Math.sqrt(5 / (p.n + 3)) * (1 + .2 * fL - .35 * fH) / (p.rot ? six * 4 / 6 : 1);
+  g.heat = 42 * p.ch * Math.pow(p.cal / 120, .55) * Math.sqrt(5 / (p.n + 3)) * (1 + .2 * fL - .35 * fH) / (p.rot ? six * 4 / 6 : 1 + .6 * (mb - 1));
   g.coolK = (.012 + .02 * p.vent) * Math.pow(120 / p.cal, .3) * (1 + .4 * fL - .2 * fH + 2 * fJ);
   g.buffer = 9e3 + 9e4 * p.recoil;
   g.kick = 2.2 * g.impulse / (g.impulse * .35 + g.buffer) * (1 - .15 * fH);       // extra spread per shot, mrad
   const cals = p.n * 1000 / p.cal;
-  g.spread = (1.1 + 26 / (cals + 6)) * (1 + .2 * fL - .15 * fH) * (p.rot ? 1.15 : 1) * (1 + .35 * Math.max(0, len - 1)) * (on(8) ? 1.25 : 1) / (1 + .35 * Math.min(4, p.fcs));
+  g.spread = (1.1 + 26 / (cals + 6)) * (1 + .2 * fL - .15 * fH) * (p.rot ? 1.15 : 1 + .05 * (mb - 1)) * (1 + .35 * Math.max(0, len - 1)) * (on(8) ? 1.25 : 1) / (1 + .35 * Math.min(4, p.fcs));
   g.push = g.impulse * (1 - .5 * g.buffer / (g.buffer + g.impulse));   // buffers soak up part of the shove on the ship
   g.clear = Math.exp(-g.reload / (6 / (1 + .6 * p.vent))); g.gas = p.evac ? 0 : GAS / (1 - (1 - GAS) * g.clear); g.evac = !!p.evac; g.rot = !!p.rot; g.aim = Math.min(3, 1 + .35 * (p.trav || 0));
   { const L = m * fill, w = Q.he + Q.inc + Q.emp; g.tnt = L * Q.he / w; g.inc = L * Q.inc / w; g.emp = L * Q.emp / w; g.frag = on(16) && (Q.b === 1 || Q.b === 0 || Q.b === 3) ? Math.round(clamp(8 + p.cal / 10, 8, 40)) : 0; g.load = g.tnt + g.inc + g.emp > 0 || g.frag > 0; }
@@ -254,7 +258,7 @@ function findGuns(blocks, grid, turrets) {
     for (let k = 1; k < 40; k++) {
       const j = at(grid, b.x + d[0] * k, b.y, b.z + d[2] * k); if (j < 0) break;
       const t = blocks[j].t; if (!T[t].gunBarrel || blocks[j].grp !== b.grp) break;
-      n++; barrels.push(j); blocks[j].r = b.r; max = Math.min(max, T[t].max || 1000); if (t === 45) L++; else if (t === 46) H++; else if (t === 47) J++; else if (t === 48) evac = true; else if (t === 50) rot = clamp(b.nb || 6, 2, 8); if (t === 22) { brake = true; break; } if (t === 49) { boost = true; break; }
+      n++; barrels.push(j); blocks[j].r = b.r; max = Math.min(max, T[t].max || 1000); if (t === 45) L++; else if (t === 46) H++; else if (t === 47) J++; else if (t === 48) evac = true; else if (t === 50) rot = nbOf(b, true); if (t === 22) { brake = true; break; } if (t === 49) { boost = true; break; }
     }
     let c = seen.get(i);
     if (!c) {
@@ -273,12 +277,12 @@ function findGuns(blocks, grid, turrets) {
     }
     const s = c.breeches || 1;
     guns.push({ bi: i, grp: b.grp, dir: b.r & 3, barrels, cluster: c, x: b.x, y: b.y, z: b.z,
-      p: { cal: b.cal, want: b.cal, bar: max, ch: b.ch, sh: b.sh, mag: b.mag, n, brake, boost, evac, rot: !!rot, nb: rot || 6, fL: n ? L / n : 0, fH: n ? H / n : 0, fJ: n ? J / n : 0, load: c.load / s, ammo: c.ammo / s, vent: c.vent / s, recoil: c.recoil / s, fcs: c.fcs, comp: c.comp } });
+      p: { cal: b.cal, want: b.cal, bar: max, ch: b.ch, sh: b.sh, mag: b.mag, n, brake, boost, evac, rot: !!rot, nb: rot || nbOf(b), fL: n ? L / n : 0, fH: n ? H / n : 0, fJ: n ? J / n : 0, load: c.load / s, ammo: c.ammo / s, vent: c.vent / s, recoil: c.recoil / s, fcs: c.fcs, comp: c.comp } });
   });
   for (const g of guns) { const c = g.cluster; let k = 0; for (const i of c.parts) if (blocks[i].t === 20) k++; const s = Math.max(1, k), p = g.p;
     p.load = c.load / s; p.ammo = c.ammo / s; p.vent = c.vent / s; p.recoil = c.recoil / s; p.drive = c.drive / s; p.trav = c.motor / s;
-    p.hold = Math.min(1000, Math.floor(200 * Math.sqrt(1 + c.chamber / s) / 5 + 1e-6) * 5); p.max = Math.min(p.bar, p.hold); p.cal = Math.min(p.want, p.max); // the weakest part sets the largest calibre
-    blocks[g.bi].real = p.cal; for (const i of g.barrels) { blocks[i].cal = p.cal; blocks[i].six = p.rot ? p.nb : 0; } loadGun(g, shop); }
+    p.hold = Math.min(1000, Math.max(10, Math.floor(200 * Math.sqrt((1 + c.chamber / s) / breechShare(p)) / 5 + 1e-6) * 5)) /* more barrels share the same breech */; p.max = Math.min(p.bar, p.hold); p.cal = Math.min(p.want, p.max); // the weakest part sets the largest calibre
+    blocks[g.bi].real = p.cal; for (const i of g.barrels) { blocks[i].cal = p.cal; blocks[i].many = p.rot ? p.nb * 2.5 / 6 : p.nb; } loadGun(g, shop); }
   return guns;
 }
 /* Air spaces. Water spreads sideways and upward from outside but never down, so an open-topped
@@ -827,12 +831,12 @@ function testShot(p, kind, range, tilt = 0) { // really fire one shell at a piec
 const enc = new TextEncoder(), dec = new TextDecoder();
 function putShell(a, sh, hi) { const c = typeof sh === 'object' && sh ? shellSpec(sh) : null; a.push((c ? 15 : sh || 0) | hi << 4); if (c) { const nm = enc.encode(c.name), v = Math.round(c.v * 10); a.push(c.b | c.f << 4, v & 255, v >> 8, Math.round(c.fill * 2), Math.round(c.he) | Math.round(c.inc) << 4, Math.round(c.emp), Math.round(c.len), c.x, c.n, nm.length, ...nm); } }
 function getShell(u, i) { const q = u[i++] || 0; if ((q & 15) !== 15) return { sh: clamp(q & 15, 0, 3), i }; const n = u[i + 9] || 0; return { sh: shellSpec({ b: u[i] & 15, f: u[i] >> 4, v: (u[i + 1] + u[i + 2] * 256) / 10, fill: u[i + 3] / 2, he: u[i + 4] & 15, inc: u[i + 4] >> 4, emp: u[i + 5], len: u[i + 6], x: u[i + 7], n: u[i + 8], name: dec.decode(u.subarray(i + 10, i + 10 + n)) }), i: i + 10 + n }; }
-function pack(d) { const nm = enc.encode((d.name || 'Ship').slice(0, 40)), a = [2, nm.length, ...nm]; if (d.fc && fcId(d.fc) !== fcId()) a.push(255, ...Object.values(fcOf(d.fc))); for (const b of d.blocks) { a.push(b.t, b.x + OX, b.y, b.z + OZ, (b.r || 0) | (b.c || 0) << 4); if (b.t === 20) { const L = magOf(b), hi = b.nb && b.nb !== 6 ? b.nb : 0; a.push(Math.round(b.cal / 5), Math.round(b.ch * 100)); if (L.length < 2) putShell(a, L[0].sh, hi); else { a.push(14 | hi << 4, L.length); for (const q of L) { a.push(q.n); putShell(a, q.sh, 0); } } } } let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+function pack(d) { const nm = enc.encode((d.name || 'Ship').slice(0, 40)), a = [2, nm.length, ...nm]; if (d.fc && fcId(d.fc) !== fcId()) a.push(255, ...Object.values(fcOf(d.fc))); for (const b of d.blocks) { a.push(b.t, b.x + OX, b.y, b.z + OZ, (b.r || 0) | (b.c || 0) << 4); if (b.t === 20) { const L = magOf(b), hi = b.nb > 1 && b.nb !== 6 ? b.nb : 0; a.push(Math.round(b.cal / 5), Math.round(b.ch * 100)); if (L.length < 2) putShell(a, L[0].sh, hi); else { a.push(14 | hi << 4, L.length); for (const q of L) { a.push(q.n); putShell(a, q.sh, 0); } } } } let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
 function unpack(s) {
   const u = Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0)); if (u[0] !== 2) throw Error('Not a ship code'); const n = u[1], name = dec.decode(u.subarray(2, 2 + n)).slice(0, 40), blocks = [], used = new Set(); let i = 2 + n, fc = null; if (u[i] === 255) { fc = {}; Object.keys(FC).forEach((k, j) => { fc[k] = u[i + 1 + j]; }); fc = fcOf(fc); i += 1 + Object.keys(FC).length; }
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 10, 1000); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); const q = u[i + 2] || 0, nb = q >> 4; if (nb) b.nb = clamp(nb, 2, 8); i += 2; if ((q & 15) === 14) { const L = []; let n = u[i + 1] || 0; i += 2; if (n > MAGL) throw Error('This ship code is damaged'); while (n--) { const r = getShell(u, i + 1); L.push({ n: u[i], sh: r.sh }); i = r.i; } setMag(b, L); } else { const r = getShell(u, i); b.sh = r.sh; i = r.i; } } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return fc ? { name: name || 'Ship', blocks, fc } : { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.21', plain, hasShop, custom, GRAV, qmat, FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, PORTS, openOf, fixedPipe, meet, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.22', MB, nbOf, needBlocks, breechShare, plain, hasShop, custom, GRAV, qmat, FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, PORTS, openOf, fixedPipe, meet, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

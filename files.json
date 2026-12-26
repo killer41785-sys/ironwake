@@ -1,5 +1,5 @@
 {
- "version": "1.21",
+ "version": "1.22",
  "app": 1,
  "files": {
   "index.html": [
@@ -19,8 +19,8 @@
    "7f2f424284dcdfd9e852f64494818734b985ad86f836ddbe9448565201fbc970"
   ],
   "js/designs.js": [
-   20197,
-   "49cb85c3de6d14bd4d6d927f2c355b0c4ef135da99e3a968dbc2da384fe9b0a4"
+   22188,
+   "fbbe190e9752fc80b77a22b445cd7e0b4cb314fac360c013b30577da9838c0c6"
   ],
   "js/hitcam.js": [
    8496,
@@ -31,24 +31,24 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   23879,
-   "94e0c89b332681277f58cba172a046e1a4457b95ad6a397303854050578e76ac"
+   24424,
+   "be01b82be701383abe8a573ddf9ea6ab20f3253183647a86775fa5314ab1bb2e"
   ],
   "js/peer.js": [
    7950,
    "d4e33b94163ad163dad85e59d5687559c3bd5189317bcfde1973bbf20394fdf6"
   ],
   "js/render.js": [
-   49220,
-   "eb228290d5f560e9d39f1bac670c5058ccaf25f08f71babf4a74cb3dc58c330e"
+   49656,
+   "07d865b853ffc62f54631999d3aa413f3744304d14ea6c6817cdada9358e4c2f"
   ],
   "js/room.js": [
    18675,
    "5e8edfb3cb4e77e60afea944f76b9857a6fe698ffa24966c0449b9ce20bf23d3"
   ],
   "js/sim.js": [
-   115497,
-   "705abb369877fb86c0f8b80ada41968358bc25d2da58d837930a271f3755c9c6"
+   116436,
+   "d3a0bbf9cca202b1a68eeff30b1559c409c5ac17dba1944e675a7a2a37e243e0"
   ],
   "js/survival.js": [
    15136,
@@ -59,8 +59,8 @@
    "2e4edb34c21195f00670b289dca2f5082de4798f43309f737b366a07bc57469a"
   ],
   "js/yard.js": [
-   49812,
-   "9ce9afc2da0fc090585ef67d6069cc5360aea7124e1f40a0c509491e93e012bb"
+   56545,
+   "8a97bb006acf3d6cbb0c48cd1ac5b993bd46fa7f91a418ac941013638dd9e988"
   ],
   "style.css": [
    16312,

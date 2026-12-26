@@ -53,7 +53,18 @@ const KITS = {
   eBig: { name: 'Large engine, 8 MW', eng: [4, false, 1] },
   eTurbo: { name: 'Turbo engine, 12 MW', eng: [4, true, 2] }
 };
-function kitBlocks(key, dir) { const k = new Kit(), e = KITS[key].eng; if (e) { engine(k, 0, 0, -(e[0] >> 1), e[0], e[1]); for (let i = 0; i < e[2]; i++) { const y = e[1] ? 3 : 2, z = i * 2 - (e[0] >> 1); k.set(0, y, z, 'pipe'); if (e[0] > 2) k.set(0, y + 1, z, 'funnel'); } return [...k.m.values()]; } const o = KITS[key].o; turret(k, 0, 5, 0, { ...o, dir }); return [...k.m.values()].map(b => ({ ...b, y: b.y - 5 })); }
+/* Turrets the player saved. A turret is its ring and everything that turns with it, kept with the ring at 0, 0, 0 and its first gun forward */
+const { DIRS, WEDGES, PORTS } = IW;
+function turnBlocks(L, q) { // a quarter turn to port, q times, around 0, 0
+  q &= 3; if (!q) return L.map(b => ({ ...b })); const d = i => i < 4 ? (i + q) & 3 : i, P = DIRS[d(1)], F = DIRS[d(0)];
+  return L.map(b => { const t = T[b.t], r = b.r || 0; return { ...b, x: b.x * P[0] + b.z * F[0], z: b.x * P[2] + b.z * F[2], r: t.port ? Math.max(0, PORTS[b.t].indexOf(DIRS.reduce((m, _, i) => m | (IW.openOf(b) >> i & 1) << d(i), 0))) : t.wedge ? wedgeRot(d(WEDGES[r][0]), d(WEDGES[r][1])) : t.rots === 4 ? (r + q) & 3 : r }; }); }
+function cutTurret(blocks, rep, ti) { // -> {blocks, ids: which of the ship's blocks they were, below: gun parts under the deck that stay behind}
+  const t = rep.turrets[ti], ring = blocks[t.ring], ids = [t.ring, ...t.members], g = rep.guns.find(q => q.grp === ti), below = g ? g.cluster.parts.filter(i => blocks[i].grp !== ti && i !== t.ring).length : 0;
+  const L = ids.map(i => { const b = blocks[i], o = { t: b.t, x: b.x - ring.x, y: b.y - ring.y, z: b.z - ring.z, r: b.r || 0, c: b.c || 0 }; if (b.t === 20) Object.assign(o, { cal: b.cal, ch: b.ch, sh: b.sh }, b.mag ? { mag: b.mag } : {}, b.nb ? { nb: b.nb } : {}); return o; });
+  return { blocks: turnBlocks(L, g ? 4 - g.dir : 0), ids, below, dir: g ? g.dir : 0 }; }
+const packTurret = (name, L) => { if (L.some(b => !inGrid(b.x, b.y, b.z))) throw Error('This turret is too long to save'); return IW.pack({ name, blocks: L }); }; // the same code as a ship
+function addTurret(d) { const R = d.blocks.find(b => T[b.t].ring && !b.x && !b.y && !b.z); if (!R) throw Error('No turret ring'); const key = 'my:' + d.name; KITS[key] = { name: d.name, my: d.blocks, o: { size: T[R.t].ring } }; return key; }
+function kitBlocks(key, dir) { if (KITS[key].my) return turnBlocks(KITS[key].my, dir); const k = new Kit(), e = KITS[key].eng; if (e) { engine(k, 0, 0, -(e[0] >> 1), e[0], e[1]); for (let i = 0; i < e[2]; i++) { const y = e[1] ? 3 : 2, z = i * 2 - (e[0] >> 1); k.set(0, y, z, 'pipe'); if (e[0] > 2) k.set(0, y + 1, z, 'funnel'); } return [...k.m.values()]; } const o = KITS[key].o; turret(k, 0, 5, 0, { ...o, dir }); return [...k.m.values()].map(b => ({ ...b, y: b.y - 5 })); }
 function machinery(k, h, z, rows, w, props, o = {}) { let y = 1; for (let i = 0; i < rows; i++) for (let x = -w; x <= w; x++) k.set(x, y, z + i, (i + x + 40) % 5 === 0 ? 'fuel' : 'engine'); for (const x of props) { const s = h.z0; k.set(x, 1, s, T[o.mat || 'steel'].id); k.set(x, 0, s + 1, 'steel'); k.set(x, 0, s, 'prop'); } }
 
 const LIB = {
@@ -92,6 +103,6 @@ const LIB = {
     engine(k, 0, 1, s + 4, 2); k.set(0, 1, s + 6, 'fuel'); k.set(0, 1, s + 7, 'fuel'); k.set(2, 1, s + 6, 'pump'); k.set(-2, 1, s + 6, 'pump'); for (const x of [-1, 1]) k.set(x, 0, s + 1, 'prop'); k.set(0, 0, s + 1, 'rudder'); k.set(0, 1, s + 11, 'magaz');
     turret(k, 0, d, s + 17, { size: 2, guns: 1, cal: 150, len: 6, sh: 2, mat: 'steel', brake: true }); k.fill(-1, 1, d + 1, d + 1, s + 5, s + 9, 'cabin'); k.fill(-1, 1, d + 2, d + 2, s + 8, s + 9, 'steel'); k.set(0, d + 2, s + 8, 'bridge'); k.set(0, d + 2, s + 6, 'funnel'); k.set(0, d + 2, s + 5, 'funnel'); pipes(k, [[0, 3, s + 5], [0, 4, s + 5]]); k.set(0, d + 3, s + 8, 'fcs'); k.set(0, d + 3, s + 9, 'look'); k.set(0, d + 1, s + 8, 'central'); return k.design('Badger monitor'); },
 };
-const cache = {}; IW.stock = name => cache[name] || (cache[name] = LIB[name]()); IW.STOCK = Object.keys(LIB); IW.KITS = KITS; IW.kitBlocks = kitBlocks; IW.Kit = Kit;
+const cache = {}; IW.stock = name => cache[name] || (cache[name] = LIB[name]()); IW.STOCK = Object.keys(LIB); IW.KITS = KITS; IW.kitBlocks = kitBlocks; Object.assign(IW, { turnBlocks, cutTurret, packTurret, addTurret }); IW.Kit = Kit;
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
