@@ -1,4 +1,4 @@
-/* Survival: waves of enemies, materials from their wrecks, and rebuilding a ship while it fights. No graphics in here. */
+/* Survival: open ocean where an enemy turns up now and then, materials from their wrecks, and rebuilding a ship while it fights. No graphics in here. */
 (function (G) {
 'use strict';
 const IW = G.IW, { T, World, Ship, valueOf, clamp } = IW;
@@ -6,41 +6,43 @@ const START = 8000;      // what the first ship and the starting materials are w
 const REACH = 40;        // metres from the hull at which floating materials are picked up
 const SALVAGE = .5;      // share of a wreck's remaining value that can be picked up
 const WRECK = 4;         // seconds from being beaten to breaking up
-const BREAK = 40;        // seconds between waves
-const FLEET = [['Mosquito patrol boat', 1], ['Harrier corvette', 2.5], ['Longbow destroyer', 6], ['Anvil cruiser', 13], ['Colossus battleship', 28]];
-const points = n => 1 + (n - 1) * .9 + (n - 1) * (n - 1) * .12;
-function waveOf(n) { // which ships come in wave n: about one big one and some company, five at most
-  let p = points(n); const out = []; while (out.length < 5 && p >= .95) { let can = FLEET.filter(f => f[1] <= p + .05); if (n > 4 && can.length > 2) can = can.slice(1); const f = out.length || Math.random() < .3 ? can[Math.random() * can.length | 0] : can[can.length - 1]; out.push(f[0]); p -= f[1]; } return out;
-}
+const LEVELS = [{ max: 10000, most: 2, gap: [90, 200], skill: 2.2 }]; // max = the most materials one enemy may be worth, most = how many at once, gap = seconds between arrivals. More levels go here
+const AWAY = 5500;       // an enemy left this far behind gives up
+const PRICE = { ammo: 100, fuel: 50 }; // materials for a tonne
+const costs = new Map(), worthOf = n => costs.has(n) ? costs.get(n) : costs.set(n, IW.stock(n).blocks.reduce((a, b) => a + valueOf(b), 0)).get(n);
+const enemiesOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return IW.STOCK.filter(n => worthOf(n) <= L.max); };
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 class Survival {
-  constructor(W, me, mats) { this.W = W; this.me = me; this.mats = mats; this.wave = 0; this.t = 12; this.coming = []; this.fighting = false; this.loot = []; this.got = 0; this.beaten = 0; this.next = 0; W.survival = this; }
-  foes() { return this.W.ships.filter(s => s.team && !s.dead).length + this.coming.length; }
-  call() { if (!this.fighting && this.t > .1) this.t = .1; } // the player asks for the next wave
-  begin() {
-    const n = ++this.wave, m = this.me, a = Math.random() * Math.PI * 2, L = waveOf(n); this.fighting = true; this.W.skill = Math.max(.5, 1.7 - .08 * n);
-    this.coming = L.map((name, i) => ({ name, a: a + (i - (L.length - 1) / 2) * .09, d: 1400 + i % 2 * 120 })); this.next = 0;
-    this.W.events.push({ k: 'wave', n, ships: L, from: COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8] }); return m;
+  constructor(W, me, mats) { this.W = W; this.me = me; this.mats = mats; this.level = 1; this.t = 25; this.loot = []; this.got = 0; this.beaten = 0; W.survival = this; W.skill = 1; this.last = '';
+    me.supply = true; for (const g of me.guns) g.left = Math.floor(g.s.rounds * .2); me.ammo = me.stores * IW.STORE * .5; me.fuel = me.tanks * IW.TANK * .7; }
+  foes() { return this.W.ships.filter(s => s.team && !s.dead).length; }
+  spawn() {
+    const m = this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, limit = 3000 + 1500 * this.beaten /* small ones first */, can = enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = this.last = pick[Math.random() * pick.length | 0], s = this.W.add(IW.stock(name), { team: 1, x: m.pos[0] + Math.sin(a) * d, z: m.pos[2] + Math.cos(a) * d, heading: a + Math.PI }); s.skill = LEVELS[Math.min(this.level, LEVELS.length) - 1].skill;
+    this.W.events.push({ k: 'arrive', ship: s, from: COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8] }); return s;
   }
   step(dt) {
-    const W = this.W, m = this.me;
-    if (this.coming.length) { if ((this.next -= dt) <= 0) { this.next = .5; const c = this.coming.shift(), s = W.add(IW.stock(c.name), { team: 1, x: m.pos[0] + Math.sin(c.a) * c.d, z: m.pos[2] + Math.cos(c.a) * c.d, heading: c.a + Math.PI }); W.events.push({ k: 'arrive', ship: s }); } }
-    for (const s of W.ships.slice()) if (s.team && s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; } else if (W.time - s.deadAt > WRECK) this.breakUp(s); }
+    const W = this.W, m = this.me, L = LEVELS[Math.min(this.level, LEVELS.length) - 1];
+    for (const s of W.ships.slice()) if (s.team) { if (s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; } else if (W.time - s.deadAt > WRECK) this.breakUp(s); } else if (W.tick % 60 === 0 && Math.hypot(s.pos[0] - m.pos[0], s.pos[2] - m.pos[2]) > AWAY) { W.events.push({ k: 'left', ship: s }); this.remove(s); } }
     if (!m.dead) {
-      if (this.fighting) { if (!this.foes()) { this.fighting = false; this.t = BREAK; for (const g of m.guns) g.left = Math.max(g.left, g.s.rounds); W.events.push({ k: 'clear', n: this.wave }); } }
-      else if ((this.t -= dt) <= 0) this.begin();
+      if ((this.t -= dt) <= 0) { if (this.foes() < (this.beaten < 3 ? 1 : L.most)) { this.spawn(); this.t = L.gap[0] + Math.random() * (L.gap[1] - L.gap[0]); } else this.t = 15; }
       const box = m.box; this.loot = this.loot.filter(l => {
         l.p[0] += l.v[0] * dt; l.p[2] += l.v[1] * dt; l.v[0] *= 1 - .5 * dt; l.v[1] *= 1 - .5 * dt;
         if (Math.hypot(l.p[0] - m.pos[0], l.p[2] - m.pos[2]) > m.radius + REACH) return true; const q = m.toLocal([l.p[0], m.pos[1], l.p[2]]), dx = Math.max(box[0] - q[0], 0, q[0] - box[3]), dz = Math.max(box[2] - q[2], 0, q[2] - box[5]);
         if (Math.hypot(dx, dz) > REACH) return true; this.mats += l.val; this.got += l.val; W.events.push({ k: 'pickup', val: l.val, p: l.p.slice() }); return false; });
     }
   }
+  cap(what) { return what === 'ammo' ? this.me.stores * IW.STORE : this.me.tanks * IW.TANK; }
+  make(what, tonnes = 1) { // turn materials into ammunition or fuel -> {kg, cost} or {no: why not}
+    const m = this.me, cap = this.cap(what), room = cap - m[what], word = what === 'ammo' ? 'ammunition' : 'fuel'; if (m.dead) return { no: 'Your ship is lost.' }; if (!cap) return { no: what === 'ammo' ? 'Build an ammo storage first.' : 'Build a fuel tank first.' };
+    if (room < 10) return { no: what === 'ammo' ? 'The ammo storage is full.' : 'The fuel tanks are full.' }; const cost = Math.min(Math.ceil(Math.min(room, tonnes * 1000) / 1000 * PRICE[what]), this.mats); if (cost < 1) return { no: 'You have no materials to turn into ' + word + '.' };
+    const kg = Math.min(room, cost / PRICE[what] * 1000); this.mats -= cost; m[what] += kg; return { kg, cost };
+  }
+  remove(s) { const W = this.W; s.gone = true; W.ships.splice(W.ships.indexOf(s), 1); for (const o of W.ships) { o.con.delete(s.id); if (o.lock && o.lock.s === s) o.lock = null; } }
   worth(s) { let v = 0; for (const b of s.b) if (b.alive) v += valueOf(b) * clamp(b.hp / T[b.t].hp, 0, 1); return Math.round(v * SALVAGE); }
   breakUp(s) { // what is left of a beaten ship becomes floating materials
     const W = this.W, val = this.worth(s), left = []; s.b.forEach((b, i) => { if (b.alive) left.push(i); }); if (val > 0) { const n = clamp(Math.round(val / 220), 3, 16); let rest = val;
       for (let i = 0; i < n; i++) { const v = i === n - 1 ? rest : Math.floor(val / n); rest -= v; if (v <= 0) continue; const p = s.blockWorld(left[Math.random() * left.length | 0]), a = Math.random() * 6.283, q = 2 + Math.random() * 5; this.loot.push({ p: [p[0], 0, p[2]], v: [Math.cos(a) * q, Math.sin(a) * q], val: v, r: a }); } }
-    W.events.push({ k: 'wreck', ship: s, val, blocks: left.map(i => ({ i, p: s.blockWorld(i) })) }); s.gone = true; W.ships.splice(W.ships.indexOf(s), 1);
-    for (const o of W.ships) { o.con.delete(s.id); if (o.lock && o.lock.s === s) o.lock = null; }
+    W.events.push({ k: 'wreck', ship: s, val, blocks: left.map(i => ({ i, p: s.blockWorld(i) })) }); this.remove(s);
   }
   /* ---------- building at sea: every change is paid for from the materials ---------- */
   build(list) { // -> {cost} or {no: why not}
@@ -75,11 +77,11 @@ Ship.prototype.refit = function (add) { // put new blocks on a living ship and w
   this.b = b; this.grid = grid; this.turrets = turrets; for (const t of turrets) t.yaw = yaw.get(b[t.ring]) || 0;
   const air = IW.findAir(all, null); this.comp = air.comp; this.comps = air.comps; for (const c of this.comps) { let w = 0; for (const p of c.cells) { const o = was[IW.cid(p[0], p[1], p[2])]; if (o > 0) w += wet[o - 1].water / wet[o - 1].cells.length; } c.water = Math.min(w, c.cells.length); } this.water = this.comps.reduce((a, c) => a + c.water, 0);
   const at = new Map(b.map((k, i) => [k, i])); this.guns = []; for (const [k, g] of gunOf) if (at.has(k)) { g.bi = at.get(k); this.guns.push(g); }
-  this.findHoles(); this.refresh(); for (const g of this.guns) if (g.s.rounds > g.max) { g.left += g.s.rounds - g.max; g.max = g.s.rounds; }
+  this.findHoles(); this.refresh(); for (const g of this.guns) if (g.s.rounds > g.max) { if (!this.supply) g.left += g.s.rounds - g.max; g.max = g.s.rounds; }
   this.n0 = b.filter(k => !k.off).length; this.cost = b.reduce((s, k) => s + (k.alive ? valueOf(k) : 0), 0); this.zr = null; for (const s of this.world.shells) if (s.in === this) { s.in = null; s.passed = null; }
   if (this.guns.length) this.pref = clamp(280 + this.mainCal * 3.6, 350, 1500); return b.slice(b.length - add.length);
 };
 const step = World.prototype.step; World.prototype.step = function (dt) { step.call(this, dt); if (this.survival) this.survival.step(dt); };
-Object.assign(IW, { Survival, waveOf, START, REACH });
+Object.assign(IW, { Survival, enemiesOf, PRICE, START, REACH });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

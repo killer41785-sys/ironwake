@@ -28,11 +28,12 @@ def(7, 'steelW', 'Steel slope', 'Hull', 400, 100, 95, 6, 'Slopes cut drag at the
 def(8, 'armorW', 'Armour slope', 'Hull', 1200, 300, 280, 18, 'Sloped 300 mm plate. Shallow hits ricochet.', { wedge: 1, vol: .5, rots: 12 });
 def(9, 'cork', 'Cork float', 'Hull', 120, 4, 25, 3, 'Keeps its buoyancy even after the hull is holed.');
 def(17, 'cabin', 'Deckhouse', 'Hull', 200, 20, 50, 3, 'Light superstructure with portholes.');
+def(19, 'magaz', 'Ammo storage', 'Machinery', 3000, 20, 80, 60, 'Holds 3 tonnes of ammunition for every gun on the ship and tops up their racks. In survival it turns materials into ammunition. Detonates when destroyed.');
 def(18, 'mast', 'Mast', 'Hull', 90, 5, 25, 1, 'Thin mast section. For looks.', { vol: 0, thin: 1 });
 
 def(10, 'bridge', 'Command bridge', 'Machinery', 1500, 120, 800, 50, 'The ship is lost if every bridge is destroyed. Armour it.', { rots: 4 });
 def(11, 'engine', 'Diesel engine', 'Machinery', 4000, 30, 120, 60, '1 MW each. Needs fuel tanks and funnels to run at full power.');
-def(12, 'fuel', 'Fuel tank', 'Machinery', 900, 15, 55, 12, 'One tank feeds 4 engines. Explodes when destroyed.');
+def(12, 'fuel', 'Fuel tank', 'Machinery', 900, 15, 55, 12, 'One tank feeds 4 engines and holds 3 tonnes of fuel. In survival engines burn it, and materials turn into more. Explodes when destroyed.');
 def(13, 'funnel', 'Funnel', 'Machinery', 400, 15, 60, 10, 'One funnel clears exhaust for 4 engines. Without one, engines run at 60%.');
 def(14, 'prop', 'Propeller', 'Machinery', 1500, 30, 110, 40, 'Turns up to 2.5 MW into thrust. Must be underwater. The arrow shows the push.', { rots: 4, vol: .4 });
 def(15, 'rudder', 'Rudder', 'Machinery', 800, 20, 80, 20, 'Steers using water flow, so it works best far aft and near a propeller.', { vol: .2, thin: 1 });
@@ -59,6 +60,7 @@ def(35, 'sonar', 'Sonar', D, 1500, 40, 120, 140, 'Goes below the waterline. Hear
 def(36, 'gcomp', 'Gun computer', D, 600, 20, 70, 90, 'Attach it to a gun. Only guns with one can follow the ship you have locked on to.', { gun: 1, load: 2 });
 def(37, 'central', 'Central computer', D, 3000, 30, 140, 300, 'Needed to lock on. Gives 20 computing power. Keep it behind armour.');
 def(38, 'bank', 'Processor bank', D, 1200, 20, 80, 120, 'Adds 10 computing power when joined to a central computer.');
+const STORE = 3000, TANK = 3000, BURN = 100 / 60, CARRY = 60; // kg in an ammo storage, kg in a fuel tank, kg one engine burns a second at full power, kg a storage hands to the guns a second
 const SENS = { 31: { n: 'Lookouts', rng: 1800, err: .018 }, 32: { n: 'Search radar', rng: 4500, err: .012 }, 33: { n: 'Tracking radar', rng: 3000, err: .005 }, 34: { n: 'Thermal sight', rng: 2200, err: .012 }, 35: { n: 'Sonar', rng: 1400, err: .035 } };
 const EYES = { rng: 1600, err: .022 }; // every bridge has a pair of eyes: enough to see a ship, never enough to lock on
 const RING = { 1: { rate: 50, cap: 18e3 }, 2: { rate: 30, cap: 75e3 }, 3: { rate: 15, cap: 330e3 } };
@@ -274,7 +276,7 @@ function report(blocks) {
   if (wl !== null) for (const b of blocks) if (b.t === 14 && b.y > wl) { W.push('A propeller is above the waterline.'); break; }
   if (!blocks.some(b => b.t === 15)) W.push('No rudder. It will hardly turn.');
   if (!guns.length) W.push('No guns.');
-  for (const g of guns) { if (!g.p.n) { W.push('A firing piece has no barrel in front of it.'); break; } } for (const g of guns) if (!g.p.ammo) { W.push('A gun has no ammo rack touching it.'); break; }
+  for (const g of guns) { if (!g.p.n) { W.push('A firing piece has no barrel in front of it.'); break; } } r.store = blocks.filter(b => b.t === 19).length; for (const g of guns) if (!g.p.ammo) { W.push('A gun has no ammo rack touching it.'); break; }
   if (blocks.length && looseBlocks(blocks, grid, turrets).length) W.push('Some blocks are not attached to the ship. They will fall off.');
   return r;
 }
@@ -309,9 +311,9 @@ class Ship {
     this.n0 = this.b.length; this.cost = this.b.reduce((s, b) => s + valueOf(b), 0);
     this.pos = [0, 0, 0]; this.vel = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.w = [0, 0, 0]; this.R = new Float64Array(9); this.com = [0, 0, 0];
     this.ctrl = { throttle: 0, rudder: 0, fire: false, aim: null, aimVel: null, group: 0 }; this.rud = 0; this.thr = 0;
-    this.dead = false; this.why = ''; this.wet = 0; this.over = 0; this.idle = 0; this.water = 0; this.dmgDone = 0; this.kills = 0; this.dirty = false; this.lastRebuild = -9; this.guns = []; this.con = new Map(); this.lock = null; this.wl0 = null;
+    this.dead = false; this.why = ''; this.wet = 0; this.over = 0; this.idle = 0; this.water = 0; this.dmgDone = 0; this.kills = 0; this.dirty = false; this.lastRebuild = -9; this.guns = []; this.con = new Map(); this.lock = null; this.wl0 = null; this.supply = false; this.ammo = 0; this.fuel = 0; this.stores = 0; this.tanks = 0;
     const h = o.heading || 0; this.q = [0, Math.sin(h / 2), 0, Math.cos(h / 2)]; qmat(this.q, this.R);
-    this.refresh(true);
+    this.refresh(true); this.ammo = this.stores * STORE; this.fuel = this.tanks * TANK;
     const rep = o.rep || report(design.blocks); this.pos = [o.x || 0, rep.waterline === null ? this.com[1] : this.com[1] - rep.waterline, o.z || 0];
     this.wl0 = rep.waterline; this.det = detectOf(this.b, this.grid, this.wl0, this.guns);
     this.pref = 900; if (this.guns.length) { const c = Math.max(...this.guns.map(g => g.s.cal)); this.pref = clamp(280 + c * 3.6, 350, 1500); }
@@ -336,11 +338,11 @@ class Ship {
     const b = this.b, old = this.com, mp = massProps(b);
     if (!first) { const p = this.toWorld(mp.c[0], mp.c[1], mp.c[2]); this.vel = this.velAt(p); this.pos = p; }
     this.com = mp.c; this.mass = mp.m; this.I = mp.I; this.pow = powerOf(b);
-    const cells = [], pan = []; let rad = 0; this.props = []; this.rudders = []; this.pumps = 0; this.fcs = 0; this.bridges = 0; this.nAlive = 0;
+    const cells = [], pan = []; let rad = 0; this.props = []; this.rudders = []; this.pumps = 0; this.fcs = 0; this.stores = 0; this.tanks = 0; this.bridges = 0; this.nAlive = 0;
     const open = (x, y, z) => { if (!inGrid(x, y, z)) return true; const c = cid(x, y, z), j = this.grid[c]; if (j >= 0 && b[j].grp < 0 && T[b[j].t].vol > .3) return false; return this.comp[c] <= 0; };
     b.forEach((k, i) => {
       if (!k.alive) return; this.nAlive++; const t = T[k.t], x = k.x - mp.c[0], y = k.y - mp.c[1], z = k.z - mp.c[2]; rad = Math.max(rad, x * x + y * y + z * z);
-      if (k.t === 14) this.props.push(i); else if (k.t === 15) this.rudders.push(i); else if (k.t === 16) this.pumps++; else if (k.t === 27) this.fcs++; else if (k.t === 10) this.bridges++;
+      if (k.t === 14) this.props.push(i); else if (k.t === 15) this.rudders.push(i); else if (k.t === 16) this.pumps++; else if (k.t === 27) this.fcs++; else if (k.t === 19) this.stores++; else if (k.t === 12) this.tanks++; else if (k.t === 10) this.bridges++;
       if (t.vol) cells.push(x, y, z, t.vol); if (k.grp >= 0 || t.vol <= .3) return;
       const w = t.wedge ? WEDGES[k.r] : null; let slope = !w;
       for (let d = 0; d < 6; d++) { const e = DIRS[d]; if (!open(k.x + e[0], k.y + e[1], k.z + e[2])) continue; if (w) { if (d === (w[0] + 2) % 4 && w[0] < 4 || (w[1] < 4 ? d === (w[1] + 2) % 4 : d === 9 - w[1])) { slope = true; continue; } if (d !== w[0] && d !== w[1]) continue; }
@@ -350,8 +352,8 @@ class Ship {
     for (const c of this.comps) for (const p of c.cells) cells.push(p[0] - mp.c[0], p[1] - mp.c[1], p[2] - mp.c[2], 1);
     this.warm = false; this.cells = new Float32Array(cells); this.pan = new Float32Array(pan); this.radius = Math.sqrt(rad) + 1;
     const keep = new Map(this.guns.map(g => [g.bi, g])), guns = findGuns(b, this.grid, this.turrets);
-    for (const g of guns) { const o = keep.get(g.bi); if (o) { Object.assign(g, { pitch: o.pitch, yaw: o.yaw, temp: o.temp, cd: o.cd, kick: o.kick, hot: o.hot, anim: o.anim, state: o.state, tof: o.tof }); const full = g.s.rounds; g.max = o.max; g.left = Math.min(o.left, full); } else { g.pitch = .03; g.yaw = 0; g.temp = 20; g.cd = Math.random() * .3; g.kick = 0; g.hot = false; g.anim = 0; g.max = g.left = g.s.rounds; g.state = 'idle'; } }
-    this.guns = guns; this.turrets.forEach((t, i) => { t.alive = b[t.ring].alive; t.mass = 0; for (const m of t.members) if (b[m].alive) t.mass += b[m].m; const r = RING[t.R]; t.rate = Math.max(2.5, r.rate * Math.min(1, r.cap / (t.mass + 1))) * Math.PI / 180; t.guns = guns.filter(g => g.grp === i); });
+    for (const g of guns) { const o = keep.get(g.bi); if (o) { Object.assign(g, { pitch: o.pitch, yaw: o.yaw, temp: o.temp, cd: o.cd, kick: o.kick, hot: o.hot, anim: o.anim, state: o.state, tof: o.tof }); const full = g.s.rounds; g.max = o.max; g.left = Math.min(o.left, full); } else { g.pitch = .03; g.yaw = 0; g.temp = 20; g.cd = Math.random() * .3; g.kick = 0; g.hot = false; g.anim = 0; g.max = g.s.rounds; g.left = this.supply ? 0 : g.max; g.state = 'idle'; } }
+    this.ammo = Math.min(this.ammo, this.stores * STORE); this.fuel = Math.min(this.fuel, this.tanks * TANK); this.guns = guns; this.turrets.forEach((t, i) => { t.alive = b[t.ring].alive; t.mass = 0; for (const m of t.members) if (b[m].alive) t.mass += b[m].m; const r = RING[t.R]; t.rate = Math.max(2.5, r.rate * Math.min(1, r.cap / (t.mass + 1))) * Math.PI / 180; t.guns = guns.filter(g => g.grp === i); });
     this.det = detectOf(b, this.grid, this.wl0, guns); this.mainCal = guns.length ? Math.max(...guns.map(g => g.s.cal)) : 0;
     let x0 = 99, x1 = -99, y0 = 99, y1 = -99, z0 = 99, z1 = -99; for (const k of b) if (k.alive && k.grp < 0) { x0 = Math.min(x0, k.x); x1 = Math.max(x1, k.x); y0 = Math.min(y0, k.y); y1 = Math.max(y1, k.y); z0 = Math.min(z0, k.z); z1 = Math.max(z1, k.z); } this.box = [x0 - .5, y0 - .5, z0 - .5, x1 + .5, y1 + .5, z1 + .5];
     for (const t of this.turrets) { let a = 0, h = t.y; for (const m of t.members) if (b[m].alive) { a = Math.max(a, Math.hypot(b[m].x - t.x, b[m].z - t.z)); h = Math.max(h, b[m].y); } t.reach = a + 1; t.top = h + .5; }
@@ -360,7 +362,8 @@ class Ship {
     const b = this.b[i]; if (!b.alive) return; b.alive = false; b.hp = 0; this.grid[cid(b.x, b.y, b.z)] = -1; this.dirty = true;
     const p = this.blockWorld(i), W = this.world; W.events.push({ k: 'break', ship: this, i, p, t: b.t });
     if (b.t === 24) { const g = this.guns.find(g => g.cluster.parts.includes(i)), f = g ? g.left / Math.max(1, g.max) : 1; if (f > .02) W.queue.push({ at: W.time + .04 + Math.random() * .25, p, tnt: 6 + 26 * f, by: b.by, mag: true }); }
-    else if (b.t === 12) W.queue.push({ at: W.time + .03 + Math.random() * .2, p, tnt: 7, by: b.by, fuel: true });
+    else if (b.t === 19) { const n = Math.max(1, this.stores), f = this.ammo / (n * STORE); this.ammo *= 1 - 1 / n; this.stores = n - 1; if (f > .02) W.queue.push({ at: W.time + .04 + Math.random() * .25, p, tnt: 5 + 20 * f, by: b.by, mag: true }); }
+    else if (b.t === 12) { const n = Math.max(1, this.tanks); this.fuel *= 1 - 1 / n; this.tanks = n - 1; W.queue.push({ at: W.time + .03 + Math.random() * .2, p, tnt: this.supply && this.fuel < 50 ? 1.5 : 7, by: b.by, fuel: true }); }
   }
   hurt(i, d, by) { const b = this.b[i]; if (!b.alive || d <= 0) return; const q = Math.min(b.hp, d); b.hp -= d; b.by = by; if (by && by !== this && by.team !== this.team) by.dmgDone += q; if (b.hp <= 0) this.kill(i); }
   rebuild() {
@@ -382,6 +385,12 @@ class Ship {
   }
   die(why) { if (this.dead) return; this.dead = true; this.why = why; this.ctrl.fire = false; this.ctrl.throttle = 0; this.world.events.push({ k: 'dead', ship: this, why }); }
 
+  running(dt) { // hand ammunition from the storages to the guns, and burn fuel
+    if (this.dead) return; if (this.stores && this.ammo > 0) { let can = CARRY * this.stores * dt + (this.hand || 0); const want = this.guns.filter(g => g.left < g.s.rounds).sort((a, b) => a.left / a.s.rounds - b.left / b.s.rounds); this.hand = want.length ? Math.min(can, 700) : 0;
+      for (const g of want) { const kg = g.s.m + g.s.mp, n = Math.min(Math.floor(g.s.rounds - g.left), Math.floor(Math.min(this.hand, this.ammo) / kg)); if (n < 1) continue; g.left += n; this.ammo -= n * kg; this.hand -= n * kg; } }
+    if (this.supply) this.fuel = Math.max(0, this.fuel - Math.min(this.pow.engines, this.pow.fuel * 4) * BURN * (.08 + .92 * Math.abs(this.thr)) * dt);
+  }
+  power() { return this.pow.W * (this.supply && this.fuel <= 0 ? .15 : 1); } // without fuel the engines only limp along
   flood(dt) {
     const W = this.world, R = this.R; let tot = 0; const working = this.pow.W > 0 && !this.dead, wet = this.comps.filter(c => c.water > .01).length, pump = working && wet ? .4 * this.pumps / wet : 0;
     for (const c of this.comps) {
@@ -417,7 +426,7 @@ class Ship {
     for (const c of this.comps) if (c.water > .01) add(this.toWorld(c.cx, c.cy, c.cz), [0, -c.water * RHO * GRAV, 0]);
     // engines and steering
     const k = this.ctrl, off = this.dead; this.thr += clamp((off ? 0 : k.throttle) - this.thr, -dt * .5, dt * .5); this.rud += clamp((off ? 0 : k.rudder) - this.rud, -dt * 1.4, dt * 1.4);
-    const each = this.props.length ? Math.min(2.5e6, this.pow.W / this.props.length) : 0; let wash = 0; const fwd = R[2] * vx + R[5] * vy + R[8] * vz; this.fwd = fwd;
+    const each = this.props.length ? Math.min(2.5e6, this.power() / this.props.length) : 0; let wash = 0; const fwd = R[2] * vx + R[5] * vy + R[8] * vz; this.fwd = fwd;
     if (each && Math.abs(this.thr) > .01) for (const i of this.props) { const b = this.b[i], p = this.toWorld(b.x, b.y, b.z); if (p[1] > W.waveH(p[0], p[2])) continue; const d = DIRS[b.r & 3], u = this.dirW(d), side = d[2] ? clamp((b.x - this.com[0]) * .4, -1, 1) * this.rud * d[2] : 0, v = Math.abs(vx * u[0] + vy * u[1] + vz * u[2]); const thr = clamp(this.thr + side * .5, -1, 1), T0 = .65 * each * thr / Math.max(v, 5) * (thr < 0 ? .6 : 1); add(p, [u[0] * T0, u[1] * T0, u[2] * T0]); wash = Math.max(wash, thr); }
     for (const i of this.rudders) { const b = this.b[i], p = this.toWorld(b.x, b.y, b.z); if (p[1] > W.waveH(p[0], p[2])) continue; const vl = this.dirL(this.velAt(p)), u = vl[2] + wash * 3.5, ang = clamp(this.rud * .6 - Math.atan2(vl[0], Math.abs(u) + 1.5) * .8 * Math.sign(u || 1), -.6, .6), F = .5 * RHO * 4.5 * u * Math.abs(u) * 2.2 * ang; add(p, this.dirW([F, 0, -Math.abs(F) * .25 * Math.sign(u)])); }
     const M = this.mass + this.water * RHO, mf = M / this.mass; this.vel[0] += fx / M * dt; this.vel[1] += fy / M * dt; this.vel[2] += fz / M * dt;
@@ -508,7 +517,7 @@ class Ship {
     const head = Math.atan2(this.R[2], this.R[8]), brg = Math.atan2(e.pos[0] - this.pos[0], e.pos[2] - this.pos[2]), x = bd / this.pref; if (W.time > (A.flip || 25)) { A.flip = W.time + 30 + Math.random() * 40; if (Math.random() < .5) A.side *= -1; }
     let off = x > 1.6 ? .25 : x > 1.1 ? .8 : x > .7 ? 1.35 : 2.1, want = brg + off * A.side; for (const s of W.ships) if (s !== this && !s.gone) { const d = Math.hypot(s.pos[0] - this.pos[0], s.pos[2] - this.pos[2]), r = s.radius + this.radius + 45; if (d < r) want = Math.atan2(this.pos[0] - s.pos[0], this.pos[2] - s.pos[2]); }
     const err = wrap(want - head); k.rudder = clamp(-err * 2 + this.w[1] * 6, -1, 1); k.throttle = Math.abs(err) > 1.6 ? .6 : 1;
-    if (W.time > A.next) { A.next = W.time + 2.5; const sk = W.skill * (1 + 2.2 * Math.exp(-W.time / 25)) * (this.fcs ? 1 : 1.6), c = this.con.get(e.id), j = bd * .006 * sk * clamp(Math.sqrt((c ? c.err : .033) / .006), .7, 1.7); A.err = [gauss() * j, gauss() * (1 + j * .12), gauss() * j]; }
+    if (W.time > A.next) { A.next = W.time + 2.5; const sk = (this.skill || W.skill) * (1 + 2.2 * Math.exp(-W.time / 25)) * (this.fcs ? 1 : 1.6), c = this.con.get(e.id), j = bd * .006 * sk * clamp(Math.sqrt((c ? c.err : .033) / .006), .7, 1.7); A.err = [gauss() * j, gauss() * (1 + j * .12), gauss() * j]; }
     k.aim = [e.pos[0] + A.err[0], Math.max(.5, e.pos[1] + .5) + A.err[1], e.pos[2] + A.err[2]]; k.aimVel = e.vel; k.fire = bd < 3200 && this.con.has(e.id); k.group = 0;
   }
 }
@@ -526,8 +535,8 @@ class World {
     for (const s of this.ships) if (s.dirty && this.time - s.lastRebuild > .1) s.rebuild();
   }
   checkup(s, dt) {
-    s.flood(dt); if (s.dead) return; const br = s.b.find(b => b.t === 10 && b.alive); if (br) { const p = s.toWorld(br.x, br.y, br.z); s.wet = p[1] < this.waveH(p[0], p[2]) - .3 ? s.wet + dt : 0; } s.over = s.R[4] < .15 ? s.over + dt : 0;
-    const gun = s.guns.some(g => g.left > 0), eng = s.pow.W > 0 && s.props.length; s.idle = gun ? 0 : s.idle + dt; if (s.wet > 6) s.die('sunk'); else if (s.over > 6) s.die('capsized'); else if (s.idle > (eng ? 45 : 15) && this.time > 20 && !s.isPlayer) s.die('out of action');
+    s.running(dt); s.flood(dt); if (s.dead) return; const br = s.b.find(b => b.t === 10 && b.alive); if (br) { const p = s.toWorld(br.x, br.y, br.z); s.wet = p[1] < this.waveH(p[0], p[2]) - .3 ? s.wet + dt : 0; } s.over = s.R[4] < .15 ? s.over + dt : 0;
+    const gun = s.guns.some(g => g.left > 0 || s.ammo > 50), eng = s.pow.W > 0 && s.props.length; s.idle = gun ? 0 : s.idle + dt; if (s.wet > 6) s.die('sunk'); else if (s.over > 6) s.die('capsized'); else if (s.idle > (eng ? 45 : 15) && this.time > 20 && !s.isPlayer) s.die('out of action');
   }
   collide(dt) {
     const S = this.ships; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
@@ -588,6 +597,6 @@ function unpack(s) {
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 20, 460); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); b.sh = clamp(u[i + 2] || 0, 0, 3); i += 3; } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.2', valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.3', STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
