@@ -137,6 +137,15 @@ const blockMass = b => {
 /* ---------- gun maths ---------- */
 const penOf = (g, v) => v * Math.sqrt(g.m) / (2400 * Math.sqrt(g.cal / 100)) * 100 * g.pk; // Krupp formula, mm
 const turnRate = (t, mass, g) => { const r = RING[t.R]; return Math.max(2.5, r.rate * Math.min(1, r.cap / (mass + 1))) * (g ? g.s.aim : 1); }; // degrees a second
+/* A load order: a list of { sh, n } on the firing piece, fired from the top and then again. One shell only = no list, just sh. */
+const MAGL = 8, MAGN = 20;
+function magOf(b) { const L = Array.isArray(b.mag) ? b.mag.slice(0, MAGL).map(q => ({ sh: q.sh, n: clamp(Math.round(q.n) || 1, 1, MAGN) })) : []; return L.length ? L : [{ sh: b.sh || 0, n: 1 }]; }
+function setMag(b, L) { L = magOf({ mag: L }); b.sh = L[0].sh; if (L.length > 1) b.mag = L; else delete b.mag; return b; }
+const magId = b => magOf(b).map(q => q.n + 'x' + shellId(q.sh)).join('+'), magTag = b => { const L = magOf(b); return L.map(q => (L.length > 1 && q.n > 1 ? q.n + ' ' : '') + shellTag(q.sh)).join(', '); };
+function loadGun(g) { // work out every shell in the list; g.s is always the one in the barrel now
+  g.L = magOf(g.p).map(q => ({ sh: q.sh, n: q.n, s: gunStats({ ...g.p, sh: q.sh }) })); g.seq = []; g.L.forEach((q, i) => { for (let k = 0; k < q.n; k++) g.seq.push(i); });
+  g.kg = g.seq.reduce((a, i) => a + g.L[i].s.m + g.L[i].s.mp, 0) / g.seq.length; if (g.L.length > 1) { const r = Math.max(3, Math.floor((400 + 4000 * g.p.ammo) / g.kg)); for (const q of g.L) q.s.rounds = r; } g.k = 0; g.s = g.L[0].s;
+}
 const GAS = .16; // how much of the firing piece one shot fills with gas
 function gunStats(p) {
   const six = p.nb || 6, fL = p.fL || 0, fH = p.fH || 0, fJ = p.fJ || 0, drive = Math.min(p.drive || 0, p.load);
@@ -250,12 +259,12 @@ function findGuns(blocks, grid, turrets) {
     }
     const s = c.breeches || 1;
     guns.push({ bi: i, grp: b.grp, dir: b.r & 3, barrels, cluster: c, x: b.x, y: b.y, z: b.z,
-      p: { cal: b.cal, want: b.cal, bar: max, ch: b.ch, sh: b.sh, n, brake, boost, evac, rot: !!rot, nb: rot || 6, fL: n ? L / n : 0, fH: n ? H / n : 0, fJ: n ? J / n : 0, load: c.load / s, ammo: c.ammo / s, vent: c.vent / s, recoil: c.recoil / s, fcs: c.fcs, comp: c.comp } });
+      p: { cal: b.cal, want: b.cal, bar: max, ch: b.ch, sh: b.sh, mag: b.mag, n, brake, boost, evac, rot: !!rot, nb: rot || 6, fL: n ? L / n : 0, fH: n ? H / n : 0, fJ: n ? J / n : 0, load: c.load / s, ammo: c.ammo / s, vent: c.vent / s, recoil: c.recoil / s, fcs: c.fcs, comp: c.comp } });
   });
   for (const g of guns) { const c = g.cluster; let k = 0; for (const i of c.parts) if (blocks[i].t === 20) k++; const s = Math.max(1, k), p = g.p;
     p.load = c.load / s; p.ammo = c.ammo / s; p.vent = c.vent / s; p.recoil = c.recoil / s; p.drive = c.drive / s; p.trav = c.motor / s;
     p.hold = Math.min(1000, Math.floor(200 * Math.sqrt(1 + c.chamber / s) / 5 + 1e-6) * 5); p.max = Math.min(p.bar, p.hold); p.cal = Math.min(p.want, p.max); // the weakest part sets the largest calibre
-    blocks[g.bi].real = p.cal; for (const i of g.barrels) { blocks[i].cal = p.cal; blocks[i].six = p.rot ? p.nb : 0; } g.s = gunStats(p); }
+    blocks[g.bi].real = p.cal; for (const i of g.barrels) { blocks[i].cal = p.cal; blocks[i].six = p.rot ? p.nb : 0; } loadGun(g); }
   return guns;
 }
 /* Air spaces. Water spreads sideways and upward from outside but never down, so an open-topped
@@ -427,7 +436,7 @@ let nextId = 1;
 class Ship {
   constructor(world, design, o = {}) {
     this.world = world; this.id = nextId++; this.name = design.name; this.team = o.team || 0; this.isPlayer = !!o.player;
-    this.b = design.blocks.map(b => ({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r || 0, c: b.c || 0, cal: b.cal, ch: b.ch, sh: b.sh, nb: b.nb, hp: T[b.t].hp, alive: true }));
+    this.b = design.blocks.map(b => ({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r || 0, c: b.c || 0, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb, hp: T[b.t].hp, alive: true }));
     this.grid = makeGrid(this.b); this.turrets = findTurrets(this.b, this.grid);
     const air = findAir(this.b, this.grid); this.comp = air.comp; this.comps = air.comps; this.links = [];
     this.n0 = this.b.length; this.cost = this.b.reduce((s, b) => s + valueOf(b), 0);
@@ -469,8 +478,8 @@ class Ship {
     for (const c of this.comps) for (const p of c.cells) cells.push(p[0] - mp.c[0], p[1] - mp.c[1], p[2] - mp.c[2], 1);
     this.nearMap = null; this.warm = false; this.cells = new Float32Array(cells); this.pan = new Float32Array(pan); this.radius = Math.sqrt(rad) + 1;
     const keep = new Map(this.guns.map(g => [g.bi, g]));
-    for (const g of guns) { const o = keep.get(g.bi); if (o) { Object.assign(g, { pitch: o.pitch, yaw: o.yaw, temp: o.temp, cd: o.cd, kick: o.kick, gas: o.gas, spin: o.spin, hot: o.hot, anim: o.anim, state: o.state, tof: o.tof }); const full = g.s.rounds; g.max = o.max; g.left = Math.min(o.left, full); } else { g.pitch = .03; g.yaw = 0; g.temp = 20; g.cd = Math.random() * .3; g.kick = 0; g.gas = 0; g.spin = 0; g.hot = false; g.anim = 0; g.max = g.s.rounds; g.left = this.supply ? 0 : g.max; g.state = 'idle'; } }
-    this.ammo = Math.min(this.ammo, this.stores * STORE); this.fuel = Math.min(this.fuel, this.tanks * TANK); this.guns = guns; this.turrets.forEach((t, i) => { t.alive = b[t.ring].alive; t.mass = 0; for (const m of t.members) if (b[m].alive) t.mass += b[m].m; t.guns = guns.filter(g => g.grp === i); t.rate = turnRate(t, t.mass, t.guns[0]) * Math.PI / 180; });
+    for (const g of guns) { const o = keep.get(g.bi); if (o) { Object.assign(g, { pitch: o.pitch, yaw: o.yaw, temp: o.temp, cd: o.cd, kick: o.kick, gas: o.gas, spin: o.spin, hot: o.hot, anim: o.anim, state: o.state, tof: o.tof, k: o.k < g.seq.length ? o.k : 0 }); g.s = g.L[g.seq[g.k]].s; const full = g.s.rounds; g.max = o.max; g.left = Math.min(o.left, full); } else { g.pitch = .03; g.yaw = 0; g.temp = 20; g.cd = Math.random() * .3; g.kick = 0; g.gas = 0; g.spin = 0; g.hot = false; g.anim = 0; g.max = g.s.rounds; g.left = this.supply ? 0 : g.max; g.state = 'idle'; } }
+    this.ammo = Math.min(this.ammo, this.stores * STORE); this.fuel = Math.min(this.fuel, this.tanks * TANK); this.guns = guns; this.turrets.forEach((t, i) => { t.alive = b[t.ring].alive; t.mass = 0; for (const m of t.members) if (b[m].alive) t.mass += b[m].m; t.guns = guns.filter(g => g.grp === i); t.mix = new Set(t.guns.flatMap(g => g.L.map(q => shellId(q.sh)))).size > 1; t.rate = turnRate(t, t.mass, t.guns[0]) * Math.PI / 180; });
     this.det = detectOf(b, this.grid, this.wl0, guns); this.mainCal = guns.length ? Math.max(...guns.map(g => g.s.cal)) : 0;
     let x0 = 99, x1 = -99, y0 = 99, y1 = -99, z0 = 99, z1 = -99; for (const k of b) if (k.alive && k.grp < 0) { x0 = Math.min(x0, k.x); x1 = Math.max(x1, k.x); y0 = Math.min(y0, k.y); y1 = Math.max(y1, k.y); z0 = Math.min(z0, k.z); z1 = Math.max(z1, k.z); } this.box = [x0 - .5, y0 - .5, z0 - .5, x1 + .5, y1 + .5, z1 + .5];
     for (const t of this.turrets) { let a = 0, h = t.y; for (const m of t.members) if (b[m].alive) { a = Math.max(a, Math.hypot(b[m].x - t.x, b[m].z - t.z)); h = Math.max(h, b[m].y); } t.reach = a + 1; t.top = h + .5; }
@@ -517,8 +526,8 @@ class Ship {
   die(why) { if (this.dead) return; this.dead = true; this.why = why; this.ctrl.fire = false; this.ctrl.throttle = 0; this.world.events.push({ k: 'dead', ship: this, why }); }
 
   running(dt) { // hand ammunition from the storages to the guns, and burn fuel
-    if (this.dead) return; if (this.stores && this.ammo > 0) { let can = CARRY * this.stores * dt + (this.hand || 0); const want = this.guns.filter(g => g.left < g.s.rounds).sort((a, b) => a.left / a.s.rounds - b.left / b.s.rounds); this.hand = want.length ? Math.min(can, Math.max(700, ...want.map(g => (g.s.m + g.s.mp) * 1.1))) : 0;
-      for (const g of want) { const kg = g.s.m + g.s.mp, n = Math.min(Math.floor(g.s.rounds - g.left), Math.floor(Math.min(this.hand, this.ammo) / kg)); if (n < 1) continue; g.left += n; this.ammo -= n * kg; this.hand -= n * kg; } }
+    if (this.dead) return; if (this.stores && this.ammo > 0) { let can = CARRY * this.stores * dt + (this.hand || 0); const want = this.guns.filter(g => g.left < g.s.rounds).sort((a, b) => a.left / a.s.rounds - b.left / b.s.rounds); this.hand = want.length ? Math.min(can, Math.max(700, ...want.map(g => g.kg * 1.1))) : 0;
+      for (const g of want) { const kg = g.kg, n = Math.min(Math.floor(g.s.rounds - g.left), Math.floor(Math.min(this.hand, this.ammo) / kg)); if (n < 1) continue; g.left += n; this.ammo -= n * kg; this.hand -= n * kg; } }
     if (this.supply) this.fuel = Math.max(0, this.fuel - this.pow.burn * BURN * (.08 + .92 * Math.abs(this.thr)) * dt);
   }
   power() { return this.pow.W * (this.supply && this.fuel <= 0 ? .15 : 1); } // without fuel the engines only limp along
@@ -568,7 +577,7 @@ class Ship {
     const q = this.q, hx = w[0] * dt / 2, hy = w[1] * dt / 2, hz = w[2] * dt / 2, [x, y, z, s] = q; q[0] += hx * s + hy * z - hz * y; q[1] += hy * s + hz * x - hx * z; q[2] += hz * s + hx * y - hy * x; q[3] += -hx * x - hy * y - hz * z; const l = 1 / Math.hypot(q[0], q[1], q[2], q[3]); for (let i = 0; i < 4; i++) q[i] *= l; qmat(q, R);
   }
   muzzle(g) { // breech pivot, bore direction and muzzle in world space
-    const d = DIRS[g.dir], base = Math.atan2(d[0], d[2]) + (g.grp >= 0 ? this.turrets[g.grp].yaw : g.yaw), cp = Math.cos(g.pitch), loc = [Math.sin(base) * cp, Math.sin(g.pitch), Math.cos(base) * cp];
+    const d = DIRS[g.dir], base = Math.atan2(d[0], d[2]) + (g.grp >= 0 ? this.turrets[g.grp].yaw : 0) + g.yaw, cp = Math.cos(g.pitch), loc = [Math.sin(base) * cp, Math.sin(g.pitch), Math.cos(base) * cp];
     let x = g.x, z = g.z; if (g.grp >= 0) [x, z] = this.turn(g.grp, x, z); const L = g.p.n + .55;
     return { piv: this.toWorld(x, g.y, z), dir: this.dirW(loc), loc, lx: x + loc[0] * L, ly: g.y + loc[1] * L, lz: z + loc[2] * L, tip: this.toWorld(x + loc[0] * L, g.y + loc[1] * L, z + loc[2] * L), base };
   }
@@ -604,7 +613,7 @@ class Ship {
       if (off) { g.state = 'dead'; continue; }
       const m = this.muzzle(g), s = this.solve(g, m.piv); let ok = false; if (!s) { g.state = k.aim || this.aimOf(g) ? 'range' : 'idle'; }
       else { const l = this.dirL(s.u), wp = Math.asin(clamp(l[1], -1, 1)), cp = clamp(wp, -.12, .62); let ye; const el = .28 * g.s.aim * dt; g.pitch += clamp(cp - g.pitch, -el, el);
-        if (g.grp >= 0) ye = Math.abs(this.turrets[g.grp].err || 0); else { const d = DIRS[g.dir], wy = wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2])), cy = clamp(wy, -.21, .21); g.yaw += clamp(cy - g.yaw, -.3 * g.s.aim * dt, .3 * g.s.aim * dt); ye = Math.abs(wy - g.yaw); }
+        if (g.grp >= 0) { const t = this.turrets[g.grp]; if (t.mix) { /* another shell needs another lead: each gun can swing a little by itself */ const d = DIRS[g.dir], w = wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2]) - t.yaw); g.yaw += clamp(clamp(w, -.06, .06) - g.yaw, -.3 * g.s.aim * dt, .3 * g.s.aim * dt); ye = Math.abs(w - g.yaw); } else { g.yaw = 0; ye = Math.abs(t.err || 0); } } else { const d = DIRS[g.dir], wy = wrap(Math.atan2(l[0], l[2]) - Math.atan2(d[0], d[2])), cy = clamp(wy, -.21, .21); g.yaw += clamp(cy - g.yaw, -.3 * g.s.aim * dt, .3 * g.s.aim * dt); ye = Math.abs(wy - g.yaw); }
         ok = ye < .009 && Math.abs(wp - g.pitch) < .006; g.state = ok ? 'ready' : (g.grp < 0 && ye > .03 && Math.abs(g.yaw) > .2 ? 'arc' : 'turning'); g.tof = s.tof; g.range = s.range; }
       if (g.left < 1) g.state = 'empty'; else if (g.hot) g.state = 'hot'; else if (ok && k.fire && g.s.rot && g.spin < 1) g.state = 'spin'; else if (g.cd > 0 && ok && g.s.reload > .4) g.state = 'loading';
       if (!k.fire || !ok || g.cd > 0 || g.s.rot && g.spin < 1 || g.hot || g.left < 1) continue; if (k.group === 1 && g.s.cal < this.mainCal * .75) continue; if (k.group === 2 && g.s.cal >= this.mainCal * .75) continue;
@@ -616,8 +625,8 @@ class Ship {
   shoot(g, m) {
     const s = g.s, L = this.aimOf(g), fix = L ? clamp(.4 + L.err * 110, .55, 2.2) : 1 /* a good fix tightens the fall of shot, a poor one opens it up */, sp = (s.spread + g.kick + Math.max(0, g.temp - 250) * .012) * 1e-3 * .55 * fix, d = m.dir.slice(); for (let i = 0; i < 3; i++) d[i] += gauss() * sp; const l = 1 / Math.hypot(...d), pv = this.velAt(m.tip), v = d.map((c, i) => c * l * s.v0 + pv[i]);
     { const q = { p: m.tip.slice(), v, g: s, by: this, t: 0, passed: null, fuse: -1, id: nextId++ }; if (s.f === 3) q.set = s.v || Math.max(.04, (g.tof || 3) - (s.b === 5 ? .15 : s.b === 6 ? .3 : .012)); if (s.b === 5 && s.f === 0) this.world.open(q, .02); else this.world.shells.push(q); }
-    this.impulse(m.piv, m.dir.map(c => -c * s.push)); if (!s.evac) g.gas += (1 - g.gas) * GAS; g.cd += s.reload * (.97 + Math.random() * .06) * (1 + .3 * g.gas); g.left--; g.kick = Math.min(9, g.kick + s.kick); g.temp += s.heat * (1 + .15 * g.gas); if (g.temp > 520) g.hot = true; g.anim = 1; this.fired = (this.fired || 0) + 1;
-    this.world.events.push({ k: 'fire', ship: this, p: m.tip, d: m.dir, cal: s.cal, v: pv, g, back: g.gas > .3 ? m.piv : null });
+    this.impulse(m.piv, m.dir.map(c => -c * s.push)); if (!s.evac) g.gas += (1 - g.gas) * GAS; g.k = (g.k + 1) % g.seq.length; g.s = g.L[g.seq[g.k]].s; g.cd += g.s.reload * (.97 + Math.random() * .06) * (1 + .3 * g.gas); g.left--; g.kick = Math.min(9, g.kick + s.kick); g.temp += s.heat * (1 + .15 * g.gas); if (g.temp > 520) g.hot = true; g.anim = 1; this.fired = (this.fired || 0) + 1;
+    this.world.events.push({ k: 'fire', ship: this, p: m.tip, d: m.dir, cal: s.cal, sh: s.sh, v: pv, g, back: g.gas > .3 ? m.piv : null });
   }
   // first block hit by the segment p0->p1 (world). skip: set of block indices already gone through
   raycast(p0, p1, skip) {
@@ -770,12 +779,14 @@ function testShot(p, kind, range, tilt = 0) { // really fire one shell at a piec
 
 /* ---------- saving and sharing designs ---------- */
 const enc = new TextEncoder(), dec = new TextDecoder();
-function pack(d) { const nm = enc.encode((d.name || 'Ship').slice(0, 40)), a = [2, nm.length, ...nm]; for (const b of d.blocks) { a.push(b.t, b.x + OX, b.y, b.z + OZ, (b.r || 0) | (b.c || 0) << 4); if (b.t === 20) { const c = typeof b.sh === 'object' && b.sh ? shellSpec(b.sh) : null; a.push(Math.round(b.cal / 5), Math.round(b.ch * 100), (c ? 15 : b.sh || 0) | (b.nb && b.nb !== 6 ? b.nb : 0) << 4); if (c) { const nm = enc.encode(c.name), v = Math.round(c.v * 10); a.push(c.b | c.f << 4, v & 255, v >> 8, Math.round(c.fill * 2), Math.round(c.he) | Math.round(c.inc) << 4, Math.round(c.emp), Math.round(c.len), c.x, c.n, nm.length, ...nm); } } } let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+function putShell(a, sh, hi) { const c = typeof sh === 'object' && sh ? shellSpec(sh) : null; a.push((c ? 15 : sh || 0) | hi << 4); if (c) { const nm = enc.encode(c.name), v = Math.round(c.v * 10); a.push(c.b | c.f << 4, v & 255, v >> 8, Math.round(c.fill * 2), Math.round(c.he) | Math.round(c.inc) << 4, Math.round(c.emp), Math.round(c.len), c.x, c.n, nm.length, ...nm); } }
+function getShell(u, i) { const q = u[i++] || 0; if ((q & 15) !== 15) return { sh: clamp(q & 15, 0, 3), i }; const n = u[i + 9] || 0; return { sh: shellSpec({ b: u[i] & 15, f: u[i] >> 4, v: (u[i + 1] + u[i + 2] * 256) / 10, fill: u[i + 3] / 2, he: u[i + 4] & 15, inc: u[i + 4] >> 4, emp: u[i + 5], len: u[i + 6], x: u[i + 7], n: u[i + 8], name: dec.decode(u.subarray(i + 10, i + 10 + n)) }), i: i + 10 + n }; }
+function pack(d) { const nm = enc.encode((d.name || 'Ship').slice(0, 40)), a = [2, nm.length, ...nm]; for (const b of d.blocks) { a.push(b.t, b.x + OX, b.y, b.z + OZ, (b.r || 0) | (b.c || 0) << 4); if (b.t === 20) { const L = magOf(b), hi = b.nb && b.nb !== 6 ? b.nb : 0; a.push(Math.round(b.cal / 5), Math.round(b.ch * 100)); if (L.length < 2) putShell(a, L[0].sh, hi); else { a.push(14 | hi << 4, L.length); for (const q of L) { a.push(q.n); putShell(a, q.sh, 0); } } } } let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
 function unpack(s) {
   const u = Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0)); if (u[0] !== 2) throw Error('Not a ship code'); const n = u[1], name = dec.decode(u.subarray(2, 2 + n)).slice(0, 40), blocks = [], used = new Set(); let i = 2 + n;
-  while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 10, 1000); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); const q = u[i + 2] || 0, nb = q >> 4; if (nb) b.nb = clamp(nb, 2, 8); i += 3; if ((q & 15) === 15) { const n = u[i + 9] || 0; b.sh = shellSpec({ b: u[i] & 15, f: u[i] >> 4, v: (u[i + 1] + u[i + 2] * 256) / 10, fill: u[i + 3] / 2, he: u[i + 4] & 15, inc: u[i + 4] >> 4, emp: u[i + 5], len: u[i + 6], x: u[i + 7], n: u[i + 8], name: dec.decode(u.subarray(i + 10, i + 10 + n)) }); i += 10 + n; } else b.sh = clamp(q & 15, 0, 3); } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
+  while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 10, 1000); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); const q = u[i + 2] || 0, nb = q >> 4; if (nb) b.nb = clamp(nb, 2, 8); i += 2; if ((q & 15) === 14) { const L = []; let n = u[i + 1] || 0; i += 2; if (n > MAGL) throw Error('This ship code is damaged'); while (n--) { const r = getShell(u, i + 1); L.push({ n: u[i], sh: r.sh }); i = r.i; } setMag(b, L); } else { const r = getShell(u, i); b.sh = r.sh; i = r.i; } } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.9', BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.10', MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
