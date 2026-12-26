@@ -4,7 +4,7 @@
 (function (G) {
 'use strict';
 const IW = G.IW, { World, Ship, clamp } = IW, DT = 1 / 60, MAXP = 4, MAXFOE = 8, MAXCODE = 220000, MAXB = 12000;
-const STATES = ['idle', 'ready', 'loading', 'spin', 'turning', 'range', 'arc', 'masked', 'hot', 'empty', 'dead', 'wait', 'power', 'pd'];
+const STATES = ['idle', 'ready', 'loading', 'spin', 'turning', 'range', 'arc', 'masked', 'hot', 'empty', 'dead', 'wait', 'power', 'pd', 'guard'];
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, r4 = v => Math.round(v * 1e4) / 1e4, fin = (v, a, b, d = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;
 const clean = (s, n) => String(s === undefined || s === null ? '' : s).replace(/[\u0000-\u001f\u007f<>&"]/g, '').trim().slice(0, n);
 const SEAS = [.25, 1, 1.8, 2.8], RANGES = [600, 1200, 2000, 3000], SKILLS = [1.8, 1, .5];
@@ -28,7 +28,7 @@ class Room {
   /* ---------- messages ---------- */
   hear(id, m) {
     const p = this.P.get(id); if (!p || !m || typeof m !== 'object') return; const s = p.ship, live = this.W && s && !s.dead && !s.gone;
-    if (m.t === 'i') { if (!live) return; p.look = 0; p.inp = { th: fin(m.th, -1, 1), ru: fin(m.ru, -1, 1), fire: !!m.f, crew: !!m.c, hand: !!m.h, grp: fin(m.g, 0, 2) | 0, ln: fin(m.ln, 0, 3) | 0, lz: m.lz ? 1 : 0, aim: Array.isArray(m.a) && m.a.length === 3 && m.a.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e6) ? m.a : null, tg: fin(m.tg, 0, 1e9) | 0 }; return; }
+    if (m.t === 'i') { if (!live) return; p.look = 0; p.inp = { th: fin(m.th, -1, 1), ru: fin(m.ru, -1, 1), fire: !!m.f, crew: !!m.c, hand: !!m.h, grp: fin(m.g, 0, 511) | 0, ln: fin(m.ln, 0, 3) | 0, lz: m.lz ? 1 : 0, aim: Array.isArray(m.a) && m.a.length === 3 && m.a.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e6) ? m.a : null, tg: fin(m.tg, 0, 1e9) | 0 }; return; }
     if (m.t === 'ship') { const q = readShip(m.d); if (q.no) { p.pick = null; this.to(p, { t: 'no', m: q.no }); } else p.pick = q; return this.lobby(); }
     if (m.t === 'name') { p.name = clean(m.n, 20) || p.name; return this.lobby(); }
     if (m.t === 'set' && p === this.host && !this.W) { const o = m.o || {}, S = this.set; if (o.mode === 'battle' || o.mode === 'survival') S.mode = o.mode; if (SEAS.includes(o.sea)) S.sea = o.sea; if (RANGES.includes(o.range)) S.range = o.range; if (SKILLS.includes(o.skill)) S.skill = o.skill; if (o.foe && typeof o.foe === 'object') { const f = {}; let n = 0; for (const k of IW.STOCK) { const c = Math.min(MAXFOE - n, fin(o.foe[k], 0, MAXFOE) | 0); if (c > 0) { f[k] = c; n += c; } } S.foe = f; } return this.lobby(); }
