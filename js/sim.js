@@ -69,6 +69,7 @@ const SHELLS = [
   { key: 'HEAT', name: 'Shaped charge', m: .75, tnt: .05, pen: .2, desc: 'A jet that ignores range. Beaten by gaps between plates.' }];
 const PAINTS = [null, '#6f7a80', '#3f4a50', '#9aa39c', '#7c2f27', '#2e4a57', '#5f6242', '#c9c4b4', '#1f2326'];
 
+const valueOf = b => b.t === 20 ? Math.max(20, Math.round(80 * Math.pow((b.cal || 120) / 120, 1.5))) : T[b.t].cost; // a block's worth in materials: bigger guns cost more
 const blockMass = b => {
   const t = T[b.t], c = (b.cal || 100) / 1000;
   if (b.t === 20) return t.mass + 40000 * c * c;
@@ -248,7 +249,7 @@ function report(blocks) {
   const grid = makeGrid(blocks), turrets = findTurrets(blocks, grid), guns = findGuns(blocks, grid, turrets), air = findAir(blocks, grid), mp = massProps(blocks), pw = powerOf(blocks);
   const layers = new Array(GY).fill(0), sx = new Array(GY).fill(0), sz = new Array(GY).fill(0); let cost = 0, airVol = 0;
   const wid = Array.from({ length: GY }, () => []);
-  for (const b of blocks) { cost += T[b.t].cost; const v = T[b.t].vol; if (b.grp < 0) { layers[b.y] += v; sx[b.y] += v * b.x; sz[b.y] += v * b.z; if (v > .3) wid[b.y].push(b.x, v); } }
+  for (const b of blocks) { cost += valueOf(b); const v = T[b.t].vol; if (b.grp < 0) { layers[b.y] += v; sx[b.y] += v * b.x; sz[b.y] += v * b.z; if (v > .3) wid[b.y].push(b.x, v); } }
   for (const c of air.comps) for (const [x, y, z] of c.cells) { layers[y]++; sx[y] += x; sz[y] += z; wid[y].push(x, 1); airVol++; }
   let V = mp.m / RHO, acc = 0, wl = null, mx = 0, my = 0, mz = 0;
   for (let y = 0; y < GY; y++) { if (acc + layers[y] >= V && layers[y]) { const f = (V - acc) / layers[y]; wl = y - .5 + f; mx += sx[y] * f; mz += sz[y] * f; my += layers[y] * f * (y - .5 + f / 2); break; } acc += layers[y]; mx += sx[y]; mz += sz[y]; my += layers[y] * y; }
@@ -305,7 +306,7 @@ class Ship {
     this.b = design.blocks.map(b => ({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r || 0, c: b.c || 0, cal: b.cal, ch: b.ch, sh: b.sh, hp: T[b.t].hp, alive: true }));
     this.grid = makeGrid(this.b); this.turrets = findTurrets(this.b, this.grid);
     const air = findAir(this.b, this.grid); this.comp = air.comp; this.comps = air.comps; this.links = [];
-    this.n0 = this.b.length; this.cost = this.b.reduce((s, b) => s + T[b.t].cost, 0);
+    this.n0 = this.b.length; this.cost = this.b.reduce((s, b) => s + valueOf(b), 0);
     this.pos = [0, 0, 0]; this.vel = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.w = [0, 0, 0]; this.R = new Float64Array(9); this.com = [0, 0, 0];
     this.ctrl = { throttle: 0, rudder: 0, fire: false, aim: null, aimVel: null, group: 0 }; this.rud = 0; this.thr = 0;
     this.dead = false; this.why = ''; this.wet = 0; this.over = 0; this.idle = 0; this.water = 0; this.dmgDone = 0; this.kills = 0; this.dirty = false; this.lastRebuild = -9; this.guns = []; this.con = new Map(); this.lock = null; this.wl0 = null;
@@ -587,6 +588,6 @@ function unpack(s) {
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 20, 460); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); b.sh = clamp(u[i + 2] || 0, 0, 3); i += 3; } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.1', SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.2', valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
