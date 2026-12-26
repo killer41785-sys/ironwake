@@ -7,33 +7,49 @@ const REACH = 40;        // metres from the hull at which floating materials are
 const SALVAGE = .5;      // share of a wreck's remaining value that can be picked up
 const KILL = .4;         // share of a beaten ship's full price that always floats up, however badly it was shot to pieces (it2: kills should pay more)
 const WRECK = 4;         // seconds from being beaten to breaking up
-const LEVELS = [{ max: 10000, most: 2, gap: [90, 200], skill: 2.2 }]; // max = the most materials one enemy may be worth, most = how many at once, gap = seconds between arrivals. More levels go here
+const LEVELS = [ // the stages. min and max = what one enemy may be worth in materials, most = how many at once, gap = seconds between arrivals, skill = gunnery (lower is better), boss = the ship that brings the sea chart
+  { min: 0, max: 10000, most: 2, gap: [90, 200], skill: 2.2, boss: 'Longbow destroyer' },
+  { min: 3500, max: 20000, most: 2, gap: [80, 180], skill: 1.8, boss: 'Anvil cruiser' },
+  { min: 6000, max: 42000, most: 2, gap: [80, 170], skill: 1.4, boss: 'Colossus battleship' },
+  { min: 8000, max: 90000, most: 3, gap: [70, 160], skill: 1, boss: 'Goliath gun ship' }];
+const FIRST = 6, AGAIN = [4, 10]; // beaten ships before a stage's first boss, and between its later ones (picked at random)
+const WEST = 2000;       // metres to sail west to reach the next stage, from where the chart is used. West is +x
 const AWAY = 5500;       // an enemy left this far behind gives up
 const PRICE = { ammo: 100, fuel: 50 }; // materials for a tonne
 const costs = new Map(), worthOf = n => costs.has(n) ? costs.get(n) : costs.set(n, IW.stock(n).blocks.reduce((a, b) => a + valueOf(b), 0)).get(n);
-const enemiesOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return IW.STOCK.filter(n => worthOf(n) <= L.max); };
+const enemiesOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return IW.STOCK.filter(n => worthOf(n) >= L.min && worthOf(n) <= L.max); };
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 class Survival {
   constructor(W, me, mats) { this.W = W; this.me = me; this.crew = []; // the players' ships: one alone, more in co-op
-    this.mats = mats; this.level = 1; this.t = 25; this.loot = []; this.got = 0; this.beaten = 0; W.survival = this; W.skill = 1; this.last = ''; if (me) this.join(me); }
+    this.mats = mats; this.level = 1; this.t = 25; this.loot = []; this.got = 0; this.beaten = 0; this.kills = 0; this.bossAt = FIRST; this.bosses = 0; this.chart = false; this.course = null; W.survival = this; W.skill = 1; this.last = ''; if (me) this.join(me); }
   join(me) { this.crew.push(me); if (!this.me) this.me = me;
     me.supply = true; for (const g of me.guns) g.left = Math.floor(g.s.rounds * .2); for (const l of me.launchers) l.left = 0; me.ammo = me.stores * IW.STORE * .5; me.fuel = me.tanks * IW.TANK * .7; }
   up() { return this.crew.filter(m => !m.dead && !m.gone); }
   near(p) { let b = null, d = 1e9; for (const m of this.up()) { const q = Math.hypot(m.pos[0] - p[0], m.pos[2] - p[2]); if (q < d) { d = q; b = m; } } return b ? { m: b, d } : null; }
   foes() { return this.W.ships.filter(s => s.team && !s.dead).length; }
-  spawn() {
-    const U = this.up(), m = U[Math.random() * U.length | 0] || this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, limit = 3000 + 1500 * this.beaten /* small ones first */, can = enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = this.last = pick[Math.random() * pick.length | 0], s = this.W.add(IW.stock(name), { team: 1, x: m.pos[0] + Math.sin(a) * d, z: m.pos[2] + Math.cos(a) * d, heading: a + Math.PI }); s.skill = LEVELS[Math.min(this.level, LEVELS.length) - 1].skill;
-    this.W.events.push({ k: 'arrive', ship: s, from: COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8] }); return s;
+  get stage() { return LEVELS[Math.min(this.level, LEVELS.length) - 1]; }
+  get last_() { return this.level >= LEVELS.length; }
+  boss() { return this.W.ships.find(s => s.boss && !s.dead) || null; }
+  due() { return this.kills >= this.bossAt && !this.W.ships.some(s => s.boss); }
+  useChart() { // sail west from here to reach the next stage
+    if (this.course) return { no: 'You are already on your way west.' }; if (!this.chart) return { no: this.last_ ? 'This is the last stage. There is no chart to a next one.' : 'You have no sea chart. The boss of this stage drops it.' }; const U = this.up(); if (!U.length) return { no: 'Your ship is lost.' };
+    this.chart = false; this.course = { x: Math.max(...U.map(m => m.pos[0])) + WEST }; this.W.events.push({ k: 'course', dist: WEST }); return { ok: true };
+  }
+  advance() { this.level++; this.kills = 0; this.bosses = 0; this.bossAt = FIRST; this.course = null; this.chart = false; this.loot = this.loot.filter(l => !l.ch); this.t = Math.max(this.t, 30); this.W.events.push({ k: 'stage', level: this.level }); }
+  spawn(boss) {
+    const U = this.up(), m = U[Math.random() * U.length | 0] || this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, S = this.stage, limit = this.level === 1 ? 3000 + 1500 * this.beaten : S.min + (S.max - S.min) * (this.kills + 1) / 4 /* small ones first */, can = enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = boss ? S.boss : this.last = pick[Math.random() * pick.length | 0], s = this.W.add(IW.stock(name), { team: 1, x: m.pos[0] + Math.sin(a) * d, z: m.pos[2] + Math.cos(a) * d, heading: a + Math.PI }); s.skill = S.skill; if (boss) { s.boss = true; s.name = 'Boss: ' + name; }
+    this.W.events.push({ k: 'arrive', ship: s, boss: boss ? 1 : 0, from: COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8] }); return s;
   }
   step(dt) {
-    const W = this.W, U = this.up(), more = Math.max(0, this.crew.filter(m => !m.gone).length - 1), L = LEVELS[Math.min(this.level, LEVELS.length) - 1];
-    for (const s of W.ships.slice()) if (s.team) { if (s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; } else if (W.time - s.deadAt > WRECK) this.breakUp(s); } else if (W.tick % 60 === 0 && U.length && this.near(s.pos).d > AWAY) { W.events.push({ k: 'left', ship: s }); this.remove(s); } }
+    const W = this.W, U = this.up(), more = Math.max(0, this.crew.filter(m => !m.gone).length - 1), L = this.stage;
+    for (const s of W.ships.slice()) if (s.team) { if (s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; if (s.boss) { this.bosses++; this.kills = 0; this.bossAt = AGAIN[0] + Math.floor(Math.random() * (AGAIN[1] - AGAIN[0] + 1)); } else { this.kills++; if (this.due()) this.t = Math.min(this.t, 25); } } else if (W.time - s.deadAt > WRECK) this.breakUp(s); } else if (W.tick % 60 === 0 && U.length && this.near(s.pos).d > AWAY) { W.events.push({ k: 'left', ship: s }); this.remove(s); } }
     if (U.length) {
-      if ((this.t -= dt) <= 0) { if (this.foes() < (this.beaten < 3 ? 1 : L.most) + more) { this.spawn(); this.t = (L.gap[0] + Math.random() * (L.gap[1] - L.gap[0])) / (1 + .6 * more); } else this.t = 15; }
+      if (this.course && U.some(m => m.pos[0] >= this.course.x)) this.advance();
+      if ((this.t -= dt) <= 0) { if (this.boss()) this.t = 15; /* the boss comes alone */ else if (this.due()) { this.spawn(true); this.t = L.gap[0]; } else if (this.foes() < (this.beaten < 3 ? 1 : L.most) + more) { this.spawn(); this.t = (L.gap[0] + Math.random() * (L.gap[1] - L.gap[0])) / (1 + .6 * more); } else this.t = 15; }
       this.loot = this.loot.filter(l => {
         l.p[0] += l.v[0] * dt; l.p[2] += l.v[1] * dt; l.v[0] *= 1 - .5 * dt; l.v[1] *= 1 - .5 * dt;
         const N = this.near(l.p), m = N.m, box = m.box; if (N.d > m.radius + REACH) return true; const q = m.toLocal([l.p[0], m.pos[1], l.p[2]]), dx = Math.max(box[0] - q[0], 0, q[0] - box[3]), dz = Math.max(box[2] - q[2], 0, q[2] - box[5]);
-        if (Math.hypot(dx, dz) > REACH) return true; this.mats += l.val; this.got += l.val; W.events.push({ k: 'pickup', val: l.val, p: l.p.slice() }); return false; });
+        if (Math.hypot(dx, dz) > REACH) return true; if (l.ch) { this.chart = true; W.events.push({ k: 'chart' }); return false; } this.mats += l.val; this.got += l.val; W.events.push({ k: 'pickup', val: l.val, p: l.p.slice() }); return false; });
     }
   }
   cap(what, m = this.me) { return what === 'ammo' ? m.stores * IW.STORE : m.tanks * IW.TANK; }
@@ -47,7 +63,8 @@ class Survival {
   breakUp(s) { // what is left of a beaten ship becomes floating materials
     const W = this.W, val = this.worth(s), left = []; s.b.forEach((b, i) => { if (b.alive) left.push(i); }); const from = left.length ? left : [0]; if (val > 0) { const n = clamp(Math.round(val / 220), 3, 16); let rest = val;
       for (let i = 0; i < n; i++) { const v = i === n - 1 ? rest : Math.floor(val / n); rest -= v; if (v <= 0) continue; const p = s.blockWorld(from[Math.random() * from.length | 0]), a = Math.random() * 6.283, q = 2 + Math.random() * 5; this.loot.push({ p: [p[0], 0, p[2]], v: [Math.cos(a) * q, Math.sin(a) * q], val: v, r: a }); } }
-    W.events.push({ k: 'wreck', ship: s, val, blocks: left.map(i => ({ i, p: s.blockWorld(i) })) }); this.remove(s);
+    const ch = s.boss && !this.last_ && !this.chart && !this.course && !this.loot.some(l => l.ch); if (ch) this.loot.push({ p: [s.pos[0], 0, s.pos[2]], v: [0, 0], val: 0, r: 0, ch: 1 });
+    W.events.push({ k: 'wreck', ship: s, val, ch: ch ? 1 : 0, blocks: left.map(i => ({ i, p: s.blockWorld(i) })) }); this.remove(s);
   }
   /* ---------- building at sea: every change is paid for from the materials ---------- */
   build(list, m = this.me) { // -> {cost} or {no: why not}
@@ -75,17 +92,17 @@ class Survival {
 const R = (v, n) => Math.round(v * n) / n;
 function keepShip(s) { // a ship as it is now, small enough to store
   const off = [], cut = [], hp = [], out = []; s.b.forEach((b, i) => { if (!b.alive) { off.push(i); if (b.off) cut.push(i); } else if (b.hp < T[b.t].hp) hp.push(i, R(b.hp, 10)); });
-  return { d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit: (s.fires || []).map(f => [f.i, R(f.t, 10)]), x: s.pos.map(v => R(v, 1000)), q: s.q.map(v => R(v, 1e5)), v: s.vel.map(v => R(v, 1000)), w: s.w.map(v => R(v, 1e4)), wl: s.wl0, n0: s.n0, thr: R(s.thr, 100), wat: s.comps.map(c => R(c.water, 100)), am: R(s.ammo, 10), fu: R(s.fuel, 10), ch: Math.round(s.charge), ml: s.launchers.map(l => [l.bi, Math.floor(l.left), R(l.cd, 10)]), g: s.guns.map(g => [g.bi, Math.floor(g.left), Math.floor(g.max), Math.round(g.temp), g.k, R(g.cd, 10)]), yaw: s.turrets.map(t => R(t.yaw, 1000)), dead: s.dead ? s.why : '', at: s.deadAt, skill: s.skill, fi: s.fired || 0, hi: s.hits || 0 };
+  return { d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit: (s.fires || []).map(f => [f.i, R(f.t, 10)]), x: s.pos.map(v => R(v, 1000)), q: s.q.map(v => R(v, 1e5)), v: s.vel.map(v => R(v, 1000)), w: s.w.map(v => R(v, 1e4)), wl: s.wl0, n0: s.n0, thr: R(s.thr, 100), wat: s.comps.map(c => R(c.water, 100)), am: R(s.ammo, 10), fu: R(s.fuel, 10), ch: Math.round(s.charge), ml: s.launchers.map(l => [l.bi, Math.floor(l.left), R(l.cd, 10)]), g: s.guns.map(g => [g.bi, Math.floor(g.left), Math.floor(g.max), Math.round(g.temp), g.k, R(g.cd, 10)]), yaw: s.turrets.map(t => R(t.yaw, 1000)), dead: s.dead ? s.why : '', at: s.deadAt, boss: s.boss ? 1 : 0, skill: s.skill, fi: s.fired || 0, hi: s.hits || 0 };
 }
 function putShip(W, S, team) {
   const d = IW.unpack(S.d), s = new Ship(W, d, { team, player: !team }), off = new Set(S.off), cut = new Set(S.cut); s.wl0 = S.wl; s.supply = !team; for (const i of off) { const b = s.b[i]; b.alive = false; b.hp = 0; b.off = cut.has(i); s.grid[IW.cid(b.x, b.y, b.z)] = -1; } for (let i = 0; i < S.hp.length; i += 2) s.b[S.hp[i]].hp = S.hp[i + 1];
   if (off.size) { s.findHoles(); s.refresh(); } s.pos = S.x.slice(); s.q = S.q.slice(); IW.qmat(s.q, s.R); s.vel = S.v.slice(); s.w = S.w.slice(); s.thr = S.thr; s.n0 = S.n0; s.comps.forEach((c, i) => { c.water = clamp(S.wat[i] || 0, 0, c.cells.length); }); s.water = s.comps.reduce((a, c) => a + c.water, 0); s.ammo = Math.min(S.am, s.stores * IW.STORE); s.fuel = Math.min(S.fu, s.tanks * IW.TANK); s.charge = Math.min(+S.ch || 0, s.pow.batts * IW.BATT);
-  const by = new Map(s.guns.map(g => [g.bi, g])); for (const [bi, left, max, temp, k, cd] of S.g) { const g = by.get(bi); if (g) { g.left = left; g.max = max; g.temp = temp; g.cd = cd; if (k < g.seq.length) { g.k = k; g.s = g.L[g.seq[k]].s; } } } for (const [bi, left, cd] of S.ml || []) { const l = s.launchers.find(l => l.bi === bi); if (l) { l.left = clamp(+left || 0, 0, l.max); l.cd = +cd || 0; } } s.turrets.forEach((t, i) => { t.yaw = t.want = S.yaw[i] || 0; }); for (const [i, t] of S.lit) s.light(i, t, null); if (S.dead) { s.dead = true; s.why = S.dead; s.deadAt = S.at; } if (S.skill) s.skill = S.skill; s.fired = S.fi; s.hits = S.hi; W.ships.push(s); return s;
+  const by = new Map(s.guns.map(g => [g.bi, g])); for (const [bi, left, max, temp, k, cd] of S.g) { const g = by.get(bi); if (g) { g.left = left; g.max = max; g.temp = temp; g.cd = cd; if (k < g.seq.length) { g.k = k; g.s = g.L[g.seq[k]].s; } } } for (const [bi, left, cd] of S.ml || []) { const l = s.launchers.find(l => l.bi === bi); if (l) { l.left = clamp(+left || 0, 0, l.max); l.cd = +cd || 0; } } s.turrets.forEach((t, i) => { t.yaw = t.want = S.yaw[i] || 0; }); for (const [i, t] of S.lit) s.light(i, t, null); if (S.dead) { s.dead = true; s.why = S.dead; s.deadAt = S.at; } if (S.skill) s.skill = S.skill; if (S.boss) s.boss = true; s.fired = S.fi; s.hits = S.hi; W.ships.push(s); return s;
 }
-const keepSea = (W, V) => ({ v: 1, when: Date.now(), time: R(W.time, 1000), sea: W.sea, mats: V.mats, level: V.level, t: R(V.t, 10), got: V.got, beaten: V.beaten, last: V.last, loot: V.loot.map(l => [R(l.p[0], 10), R(l.p[2], 10), R(l.v[0], 100), R(l.v[1], 100), l.val, R(l.r, 100)]), foes: W.ships.filter(s => s.team && !s.gone).map(keepShip) });
+const keepSea = (W, V) => ({ v: 1, when: Date.now(), time: R(W.time, 1000), sea: W.sea, mats: V.mats, level: V.level, t: R(V.t, 10), got: V.got, beaten: V.beaten, kills: V.kills, bossAt: V.bossAt, bosses: V.bosses, chart: V.chart ? 1 : 0, course: V.course ? R(V.course.x, 10) : null, last: V.last, loot: V.loot.map(l => [R(l.p[0], 10), R(l.p[2], 10), R(l.v[0], 100), R(l.v[1], 100), l.val, R(l.r, 100), l.ch || 0]), foes: W.ships.filter(s => s.team && !s.gone).map(keepShip) });
 const keepRun = (W, me, V) => ({ ...keepSea(W, V), me: keepShip(me) });
 function loadSea(o) { // the sea as it was, without the players' ships -> {W, sv}, or an error is thrown when the save is damaged
-  if (!o || o.v !== 1) throw Error('not a save'); const W = new World({ sea: o.sea, skill: 1 }); W.time = o.time; const sv = new Survival(W, null, o.mats); Object.assign(sv, { level: o.level, t: o.t, got: o.got, beaten: o.beaten, last: o.last, loot: o.loot.map(l => ({ p: [l[0], 0, l[1]], v: [l[2], l[3]], val: l[4], r: l[5] })) }); return { W, sv, foes: () => { for (const f of o.foes) putShip(W, f, 1); } }; }
+  if (!o || o.v !== 1) throw Error('not a save'); const W = new World({ sea: o.sea, skill: 1 }); W.time = o.time; const sv = new Survival(W, null, o.mats); const n = (v, d) => Number.isFinite(v) ? v : d; Object.assign(sv, { level: clamp(n(o.level, 1) | 0, 1, LEVELS.length), kills: n(o.kills, Math.min(o.beaten, FIRST) /* saved before there were bosses */), bossAt: n(o.bossAt, FIRST), bosses: n(o.bosses, 0), chart: !!o.chart, course: Number.isFinite(o.course) ? { x: o.course } : null, t: o.t, got: o.got, beaten: o.beaten, last: o.last, loot: o.loot.map(l => ({ p: [l[0], 0, l[1]], v: [l[2], l[3]], val: l[4], r: l[5], ch: l[6] || 0 })) }); return { W, sv, foes: () => { for (const f of o.foes) putShip(W, f, 1); } }; }
 function loadRun(o) { const { W, sv, foes } = loadSea(o), me = putShip(W, o.me, 0); sv.me = me; sv.crew.push(me); foes(); return { W, me, sv }; }
 Ship.prototype.refit = function (add) { // put new blocks on a living ship and work everything out again. Returns the blocks that really went on
   const old = this.b, gunOf = new Map(this.guns.map(g => [old[g.bi], g])), yaw = new Map(this.turrets.map(t => [old[t.ring], t.yaw])), was = this.comp, wet = this.comps; let b, all, turrets, grid;
@@ -103,6 +120,6 @@ Ship.prototype.refit = function (add) { // put new blocks on a living ship and w
   if (this.guns.length) this.pref = clamp(280 + this.mainCal * 3.6, 350, 1500); return b.slice(b.length - add.length);
 };
 const step = World.prototype.step; World.prototype.step = function (dt) { step.call(this, dt); if (this.survival) this.survival.step(dt); };
-Object.assign(IW, { Survival, keepRun, loadRun, keepSea, loadSea, keepShip, putShip, enemiesOf, PRICE, START, REACH });
+Object.assign(IW, { Survival, keepRun, loadRun, keepSea, loadSea, keepShip, putShip, enemiesOf, PRICE, START, REACH, STAGES: LEVELS.length, WEST, FIRSTBOSS: FIRST });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

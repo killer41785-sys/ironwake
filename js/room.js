@@ -45,7 +45,7 @@ class Room {
     const V = this.sv, set = new Set((Array.isArray(m.i) ? m.i : []).slice(0, 4000).filter(i => Number.isInteger(i) && i >= 0 && i < s.b.length)); let r = null; this.drain();
     if (m.op === 'build' && typeof m.d === 'string' && m.d.length < 60000) { let L; try { L = IW.unpack(m.d).blocks; } catch (e) { r = { no: 'That did not arrive in one piece.' }; } if (L) r = s.b.length + L.length > MAXB ? { no: 'The ship is too big for co-op.' } : V.build(L, s); }
     else if (m.op === 'scrap') r = V.scrap(set, s); else if (m.op === 'patch') r = V.patch(set, s); else if (m.op === 'mend') r = V.mendAll(s); else if (m.op === 'ammo' || m.op === 'fuel') r = V.make(m.op, 1, s);
-    else if (m.op === 'dye') { const c = fin(m.c, 0, IW.PAINTS.length - 1) | 0, L = [...set].filter(i => s.b[i].alive); for (const i of L) s.b[i].c = c; this.ev.push({ k: 'dye', ship$: s.id, L, c }); return; }
+    else if (m.op === 'chart') r = V.useChart(); else if (m.op === 'dye') { const c = fin(m.c, 0, IW.PAINTS.length - 1) | 0, L = [...set].filter(i => s.b[i].alive); for (const i of L) s.b[i].c = c; this.ev.push({ k: 'dye', ship$: s.id, L, c }); return; }
     if (r) { this.to(p, { t: 'sv', op: m.op, r }); this.told = 0; }
   }
   /* ---------- a game ---------- */
@@ -79,12 +79,12 @@ class Room {
   }
   pack(s) { // everything about one ship, as it is now
     const off = [], cut = [], hp = [], lit = (s.fires || []).map(f => f.i); s.b.forEach((b, i) => { if (!b.alive) { off.push(i); if (b.off) cut.push(i); } else if (b.hp < IW.T[b.t].hp) hp.push(i, Math.ceil(b.hp)); });
-    return { id: s.id, n: s.name, tm: s.team, own: s.own || 0, d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit, wl: s.wl0, dead: s.dead ? s.why : 0, n0: s.n0, x: s.pos.map(r2), q: s.q.map(r4) };
+    return { id: s.id, n: s.name, tm: s.team, own: s.own || 0, d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit, wl: s.wl0, bo: s.boss ? 1 : 0, dead: s.dead ? s.why : 0, n0: s.n0, x: s.pos.map(r2), q: s.q.map(r4) };
   }
   note(s, tell) { this.seen.set(s.id, { b: s.b, lr: s.lastRebuild, hp: s.b.map(b => Math.ceil(b.hp)), n: 0, f: '' }); if (tell) this.ev.push({ k: 'ship', S: this.pack(s) }); }
   full(p) { this.drain(); this.to(p, { t: 'full', time: r3(this.W.time), sea: this.W.sea, mode: this.set.mode, me: p.id, S: this.W.ships.map(s => this.pack(s)), sh: this.W.shells.filter(s => this.fly.has(s.id)).map(s => this.shell(s)), loot: this.loot(), who: [...this.P.values()].map(q => [q.id, q.name]) }); }
   shell(s) { return [s.id, ...s.p.map(r2), ...s.v.map(v => Math.round(v * 10) / 10), Math.round(s.g.cal), +s.g.k.toPrecision(3), s.g.ra || 0]; }
-  loot() { return this.sv ? this.sv.loot.map(l => [r2(l.p[0]), r2(l.p[2]), r2(l.v[0]), r2(l.v[1]), l.val, r2(l.r)]) : null; }
+  loot() { return this.sv ? this.sv.loot.map(l => [r2(l.p[0]), r2(l.p[2]), r2(l.v[0]), r2(l.v[1]), l.val, r2(l.r), l.ch || 0]) : null; }
   drain() { // turn what happened in the world into something that can be sent
     const W = this.W; for (const s of W.ships) { const q = this.seen.get(s.id); if (!q || q.b !== s.b) this.note(s, true); else if (q.lr !== s.lastRebuild) { q.lr = s.lastRebuild; q.rb = 1; } }
     for (const e of W.events) { if (e.k === 'cam') { const p = this.P.get(e.by.own); if (p) this.to(p, { t: 'cam', id: e.ship.id, c: e.c }); continue; } const o = {}; for (const k in e) { const v = e[k]; if (v instanceof Ship) o[k + '$'] = v.id; else if (k === 'g') o.g = v.bi; else if (k === 'sh' || v === undefined || v === null) continue; else if (k === 'blocks') { if (e.k === 'loose') o.L = v.map(b => b.i); } else o[k] = Array.isArray(v) ? v.map(r2) : typeof v === 'number' && !Number.isInteger(v) ? r3(v) : v; } this.ev.push(o); }
@@ -106,13 +106,13 @@ class Room {
   }
   own(s) { // what only this player needs: guns, locks, water, stores
     const L = s.lock, V = this.sv; return { t: 'me', at: r3(this.W.time), id: s.id, G: s.guns.map(g => [STATES.indexOf(g.state), r2(g.cd), Math.floor(g.left), Math.round(g.temp), g.k, r2(g.spin), g.short ? 1 : 0, r2(g.tof || 0), g.tg || 0, Math.floor(g.max)]), ML: s.launchers.map(l => [l.state, r2(l.cd), Math.floor(l.left)]), con: [...s.con.values()].map(c => [c.s.id, Math.round(c.dist), r4(c.err), c.by]), L: L ? [L.s.id, r2(L.p), r4(L.err), L.blind ? 1 : 0, L.by || []] : 0, K: [...s.locks.values()].map(q => [q.s.id, r2(q.p)]),
-      det: [s.det.power, s.det.gunsWith, r2(s.det.lockTime)], w: s.comps.map(c => Math.round(c.water)), am: Math.round(s.ammo), fu: Math.round(s.fuel), ch: Math.round(s.charge / 1e4), fi: s.fired || 0, hi: s.hits || 0, fr: s.free, sv: V ? [V.mats, V.beaten, V.got] : 0 };
+      det: [s.det.power, s.det.gunsWith, r2(s.det.lockTime)], w: s.comps.map(c => Math.round(c.water)), am: Math.round(s.ammo), fu: Math.round(s.fuel), ch: Math.round(s.charge / 1e4), fi: s.fired || 0, hi: s.hits || 0, fr: s.free, sv: V ? [V.mats, V.beaten, V.got, V.level, V.kills, V.bosses, V.chart ? 1 : 0, V.course ? r2(V.course.x) : null] : 0 };
   }
   judge() {
     const W = this.W, mine = W.ships.filter(s => s.own), foes = W.ships.filter(s => s.team), lose = !mine.some(s => !s.dead), win = !this.sv && foes.length && foes.every(s => s.dead); if (!win && !lose) { this.wait = 0; return; } if ((this.wait += DT) > 6) this.finish(win ? 'win' : 'lose');
   }
   finish(how) {
-    const W = this.W; if (!W) return; const foes = W.ships.filter(s => s.team), V = this.sv; this.send(); this.all({ t: 'over', how, mode: this.set.mode, secs: Math.round(W.time), beaten: V ? V.beaten : foes.filter(s => s.dead).length, foes: foes.length, got: V ? V.got : 0, P: [...this.P.values()].filter(p => p.ship).map(p => ({ n: p.name, ship: p.ship.name, fired: p.ship.fired || 0, hits: p.ship.hits || 0, hull: Math.round(p.ship.nAlive / p.ship.n0 * 100), dead: p.ship.dead ? p.ship.why : '' })) });
+    const W = this.W; if (!W) return; const foes = W.ships.filter(s => s.team), V = this.sv; this.send(); this.all({ t: 'over', how, mode: this.set.mode, secs: Math.round(W.time), beaten: V ? V.beaten : foes.filter(s => s.dead).length, foes: foes.length, got: V ? V.got : 0, level: V ? V.level : 0, P: [...this.P.values()].filter(p => p.ship).map(p => ({ n: p.name, ship: p.ship.name, fired: p.ship.fired || 0, hits: p.ship.hits || 0, hull: Math.round(p.ship.nAlive / p.ship.n0 * 100), dead: p.ship.dead ? p.ship.why : '' })) });
     this.W = this.sv = null; for (const [id, p] of this.P) { p.ship = null; p.inp = null; p.paid = false; if (!p.on) this.P.delete(id); } this.lobby();
   }
 }

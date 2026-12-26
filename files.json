@@ -1,22 +1,22 @@
 {
- "version": "1.30",
+ "version": "1.31",
  "app": 1,
  "files": {
   "index.html": [
-   4847,
-   "066be5b1ee42cc77b3abdbe4a0309f8ebf84c3e1fba5b7b763e790592b6ad2d6"
+   4943,
+   "e691b615f9e8c2c32d538a85883172121e83b6dab91d5f318654d18f4bdd71f2"
   ],
   "js/battle.js": [
-   50665,
-   "25b355cde791cb8c48394b0f36edc474bd2b38cc4217e76c790b254c2df94b5f"
+   55314,
+   "9f7a2e4da95c66c6cd687bed6768c35ddbf17cdff7b47c1aa922d11279c3dba1"
   ],
   "js/control.js": [
    6010,
    "24d722950c2418bed48eadf05accbc2572972cf348a8d161d8c621ede4027420"
   ],
   "js/coop.js": [
-   22249,
-   "d48871f6c68628002a34d82e204e51b1208b35c1fd43d5291654139b3629a1a9"
+   22738,
+   "5abd7737bbfcd840bc61895d99993db325b500122e3f7524930e5c254d057786"
   ],
   "js/designs.js": [
    28129,
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   30967,
-   "dd29e0bb013ee101470f7a46cb1f2a644d2a957d6d80fb45ee5bce1095e63a9f"
+   31606,
+   "2de4bd7919c64fffd959d59408f2ddc2ecbe390bb8503032d19e0330e9e91b10"
   ],
   "js/misshop.js": [
    8471,
@@ -43,20 +43,20 @@
    "d4e33b94163ad163dad85e59d5687559c3bd5189317bcfde1973bbf20394fdf6"
   ],
   "js/render.js": [
-   54825,
-   "10e8c569fb56a61e8fd369ad41e5f50550371db4828676dee39963a779909430"
+   55574,
+   "8449eec39c98b69b1295b3c695d4f214b261abc3b0693448d83cfabe0f5cb1a8"
   ],
   "js/room.js": [
-   19106,
-   "a161116602dbb24121922df882e82ff719e0bf6133e335da70b016a0e6998e94"
+   19285,
+   "2c9a990096e2c2b976c88b831af05af51d69fe66be4b77a05a9a5f22fff162e2"
   ],
   "js/sim.js": [
    143132,
-   "191df21ad853055eb52e12480b90df366f9d5759b53b6fc0c162edcd72b20038"
+   "86a0dd7a4237d5c2498b60a675ae6320f753e50cc1cbf4e13fe726e7a2e86c21"
   ],
   "js/survival.js": [
-   15701,
-   "82d2fe9638b7c3fc41cc57adead7f72967a77ea00842fbcc1b81fba1d3bdd4d5"
+   18829,
+   "097dc5c06282a206928d27d6b0ff1d328e25af1dc1d7ffea97128a09c0ccdf45"
   ],
   "js/workshop.js": [
    16037,
@@ -67,8 +67,8 @@
    "4895dca83cc503b632bc0ef2836226feef71699837619f3063130a9382a8f1f6"
   ],
   "style.css": [
-   17675,
-   "8fb09c931427c04a583df9afd97042b99dc7917735ae1bd21e74a244424840cb"
+   18069,
+   "4898c789ecf4d6ff43c3799cefd538c16fb19b9225f501a3f6deef2802d8e2d3"
   ],
   "vendor/OFL.txt": [
    4488,
