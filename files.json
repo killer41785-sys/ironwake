@@ -1,5 +1,5 @@
 {
- "version": "1.20",
+ "version": "1.21",
  "app": 1,
  "files": {
   "index.html": [
@@ -31,24 +31,24 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   23613,
-   "c40eeb3afd8ea6f9ff05611dac852e633bb4f54d0962e50c75fb8157761065e2"
+   23879,
+   "94e0c89b332681277f58cba172a046e1a4457b95ad6a397303854050578e76ac"
   ],
   "js/peer.js": [
    7950,
    "d4e33b94163ad163dad85e59d5687559c3bd5189317bcfde1973bbf20394fdf6"
   ],
   "js/render.js": [
-   48706,
-   "8a0d26110913ef240265876b8f1982cdb5d6e4394ab2698d4c86f290872c8e2c"
+   49220,
+   "eb228290d5f560e9d39f1bac670c5058ccaf25f08f71babf4a74cb3dc58c330e"
   ],
   "js/room.js": [
    18675,
    "5e8edfb3cb4e77e60afea944f76b9857a6fe698ffa24966c0449b9ce20bf23d3"
   ],
   "js/sim.js": [
-   113464,
-   "b0b3bd7956c3f40edbf666719e152e057201a937846b8988eccfd502eb43e92b"
+   115497,
+   "705abb369877fb86c0f8b80ada41968358bc25d2da58d837930a271f3755c9c6"
   ],
   "js/survival.js": [
    15136,
@@ -59,8 +59,8 @@
    "2e4edb34c21195f00670b289dca2f5082de4798f43309f737b366a07bc57469a"
   ],
   "js/yard.js": [
-   46606,
-   "b2a9dc8229ff16cdd591e80ac807a860b8818cee9b388eae7b4c4faa279c9c8d"
+   49812,
+   "9ce9afc2da0fc090585ef67d6069cc5360aea7124e1f40a0c509491e93e012bb"
   ],
   "style.css": [
    16312,
