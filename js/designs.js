@@ -6,7 +6,7 @@ class Kit {
   constructor() { this.m = new Map(); }
   key(x, y, z) { return x + ',' + y + ',' + z; }
   get(x, y, z) { return this.m.get(this.key(x, y, z)); }
-  set(x, y, z, t, r = 0, o) { if (!inGrid(x, y, z)) return; const k = T[t]; const b = { t: k.id, x, y, z, r, c: 0, ...o }; if (k.id === 20) { b.cal = b.cal || 120; b.ch = b.ch || 1; b.sh = b.sh || 0; } this.m.set(this.key(x, y, z), b); }
+  set(x, y, z, t, r = 0, o) { if (!inGrid(x, y, z)) return; const k = T[t]; const b = { t: k.id, x, y, z, r, c: 0, ...o }; if (k.id === 20) { b.cal = b.cal || 120; b.ch = b.ch || 1; b.sh = b.sh || 0; } if (k.id === 62) b.ms = IW.misSpec(b.ms); this.m.set(this.key(x, y, z), b); }
   del(x, y, z) { this.m.delete(this.key(x, y, z)); }
   fill(x0, x1, y0, y1, z0, z1, t, r, o) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) this.set(x, y, z, t, r, o); }
   design(name) { return { name, blocks: [...this.m.values()] }; }
@@ -44,7 +44,13 @@ function engine(k, x, y, z, L, turbo) { const C = 3 * L, tu = turbo ? Math.min(L
   for (let i = 0; i < L; i++) { k.set(x, y, z + i, 'crank'); for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) k.set(x + a, y + b, z + i, 'cyl'); if (i < tu) k.set(x, y + 2, z + i, 'turbo'); }
   for (let i = 0; i < L; i++) for (const a of [-1, 1]) if (rad > 0 && (rad >= inj || inj <= 0)) { k.set(x + a, y + 1, z + i, 'rad'); rad--; } else if (inj > 0) { k.set(x + a, y + 1, z + i, 'inj'); inj--; } }
 const pipes = (k, L) => { for (let i = 1; i < L.length; i++) { const [a, b, c] = L[i - 1], [x, y, z] = L[i]; k.fill(Math.min(a, x), Math.max(a, x), Math.min(b, y), Math.max(b, y), Math.min(c, z), Math.max(c, z), 'pipe'); } }; // exhaust from corner to corner
+const RCP = n => IW.misSpec(IW.MRECIPES.find(r => r.name === n).m);
+/* A pair of launchers side by side on a small ring, with racks between them */
+function twin(k, x, y, z, n, m, dir = 0) { const f = dir === 2 ? -1 : 1; k.set(x, y, z, 'ringS'); for (const a of [-1, 1]) { k.set(x + a, y + 1, z - f, 'launch', dir, { ms: RCP(m) }); for (let i = 0; i < n; i++) k.set(x + a, y + 1, z + i * f, 'mtube', dir); } k.set(x, y + 1, z - f, 'mrack'); k.set(x, y + 1, z, 'mrack'); }
 const KITS = {
+  mTorp: { name: 'Twin torpedo tubes', o: { size: 1 }, mis: k => twin(k, 0, 0, 0, 3, 'Torpedo') },
+  mSkim: { name: 'Twin missile launcher', o: { size: 1 }, mis: k => twin(k, 0, 0, 0, 4, 'Sea skimmer') },
+  mCell: { name: 'Vertical missile cells', o: { size: 1 }, mis: k => { for (const z of [-1, 1]) for (const x of [-1, 1]) { k.set(x, 0, z, 'launch', 4, { ms: RCP('Sea skimmer') }); for (let y = 1; y < 5; y++) k.set(x, y, z, 'mtube', 4); } k.set(0, 0, 0, 'mrack'); for (const [x, z] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) k.set(x, 0, z, 'mrack'); } },
   light: { name: 'Single light mount', o: { size: 1, cal: 40, len: 3, sh: 2, mat: 'alloy', ch: 1 } },
   mini: { name: 'Minigun, 20 mm', o: { size: 1, cal: 20, len: 5, sh: 0, mat: 'alloy', rot: 1, bar: 'jacket' } },
   medium: { name: 'Twin 120 mm turret', o: { size: 2, guns: 2, cal: 120, len: 6, sh: 1, mat: 'steel', brake: true } },
@@ -58,14 +64,14 @@ const KITS = {
 const { DIRS, WEDGES, PORTS } = IW;
 function turnBlocks(L, q) { // a quarter turn to port, q times, around 0, 0
   q &= 3; if (!q) return L.map(b => ({ ...b })); const d = i => i < 4 ? (i + q) & 3 : i, P = DIRS[d(1)], F = DIRS[d(0)];
-  return L.map(b => { const t = T[b.t], r = b.r || 0; return { ...b, x: b.x * P[0] + b.z * F[0], z: b.x * P[2] + b.z * F[2], r: t.port ? Math.max(0, PORTS[b.t].indexOf(DIRS.reduce((m, _, i) => m | (IW.openOf(b) >> i & 1) << d(i), 0))) : t.wedge ? wedgeRot(d(WEDGES[r][0]), d(WEDGES[r][1])) : t.rots === 4 ? (r + q) & 3 : r }; }); }
+  return L.map(b => { const t = T[b.t], r = b.r || 0; return { ...b, x: b.x * P[0] + b.z * F[0], z: b.x * P[2] + b.z * F[2], r: t.port ? Math.max(0, PORTS[b.t].indexOf(DIRS.reduce((m, _, i) => m | (IW.openOf(b) >> i & 1) << d(i), 0))) : t.wedge ? wedgeRot(d(WEDGES[r][0]), d(WEDGES[r][1])) : t.rots === 4 || t.rots === 5 && r < 4 ? (r + q) & 3 : r }; }); }
 function cutTurret(blocks, rep, ti) { // -> {blocks, ids: which of the ship's blocks they were, below: gun parts under the deck that stay behind}
   const t = rep.turrets[ti], ring = blocks[t.ring], ids = [t.ring, ...t.members], g = rep.guns.find(q => q.grp === ti), below = g ? g.cluster.parts.filter(i => blocks[i].grp !== ti && i !== t.ring).length : 0;
-  const L = ids.map(i => { const b = blocks[i], o = { t: b.t, x: b.x - ring.x, y: b.y - ring.y, z: b.z - ring.z, r: b.r || 0, c: b.c || 0 }; if (b.t === 20) Object.assign(o, { cal: b.cal, ch: b.ch, sh: b.sh }, b.mag ? { mag: b.mag } : {}, b.nb ? { nb: b.nb } : {}); return o; });
+  const L = ids.map(i => { const b = blocks[i], o = { t: b.t, x: b.x - ring.x, y: b.y - ring.y, z: b.z - ring.z, r: b.r || 0, c: b.c || 0 }; if (b.t === 20) Object.assign(o, { cal: b.cal, ch: b.ch, sh: b.sh }, b.mag ? { mag: b.mag } : {}, b.nb ? { nb: b.nb } : {}); if (b.t === 62) o.ms = b.ms; return o; });
   return { blocks: turnBlocks(L, g ? 4 - g.dir : 0), ids, below, dir: g ? g.dir : 0 }; }
 const packTurret = (name, L) => { if (L.some(b => !inGrid(b.x, b.y, b.z))) throw Error('This turret is too long to save'); return IW.pack({ name, blocks: L }); }; // the same code as a ship
 function addTurret(d) { const R = d.blocks.find(b => T[b.t].ring && !b.x && !b.y && !b.z); if (!R) throw Error('No turret ring'); const key = 'my:' + d.name; KITS[key] = { name: d.name, my: d.blocks, o: { size: T[R.t].ring } }; return key; }
-function kitBlocks(key, dir) { if (KITS[key].my) return turnBlocks(KITS[key].my, dir); const k = new Kit(), e = KITS[key].eng; if (e) { engine(k, 0, 0, -(e[0] >> 1), e[0], e[1]); for (let i = 0; i < e[2]; i++) { const y = e[1] ? 3 : 2, z = i * 2 - (e[0] >> 1); k.set(0, y, z, 'pipe'); if (e[0] > 2) k.set(0, y + 1, z, 'funnel'); } if (KITS[key].gen) { k.set(0, 0, -2, 'gen'); k.set(0, 1, -2, 'gen'); k.set(1, 0, -2, 'batt'); k.set(-1, 0, -2, 'batt'); } return [...k.m.values()]; } const o = KITS[key].o; turret(k, 0, 5, 0, { ...o, dir }); return [...k.m.values()].map(b => ({ ...b, y: b.y - 5 })); }
+function kitBlocks(key, dir) { if (KITS[key].my) return turnBlocks(KITS[key].my, dir); if (KITS[key].mis) { const k = new Kit(); KITS[key].mis(k); return turnBlocks([...k.m.values()], dir); } const k = new Kit(), e = KITS[key].eng; if (e) { engine(k, 0, 0, -(e[0] >> 1), e[0], e[1]); for (let i = 0; i < e[2]; i++) { const y = e[1] ? 3 : 2, z = i * 2 - (e[0] >> 1); k.set(0, y, z, 'pipe'); if (e[0] > 2) k.set(0, y + 1, z, 'funnel'); } if (KITS[key].gen) { k.set(0, 0, -2, 'gen'); k.set(0, 1, -2, 'gen'); k.set(1, 0, -2, 'batt'); k.set(-1, 0, -2, 'batt'); } return [...k.m.values()]; } const o = KITS[key].o; turret(k, 0, 5, 0, { ...o, dir }); return [...k.m.values()].map(b => ({ ...b, y: b.y - 5 })); }
 function machinery(k, h, z, rows, w, props, o = {}) { let y = 1; for (let i = 0; i < rows; i++) for (let x = -w; x <= w; x++) k.set(x, y, z + i, (i + x + 40) % 5 === 0 ? 'fuel' : 'engine'); for (const x of props) { const s = h.z0; k.set(x, 1, s, T[o.mat || 'steel'].id); k.set(x, 0, s + 1, 'steel'); k.set(x, 0, s, 'prop'); } }
 
 const LIB = {
@@ -100,6 +106,9 @@ const LIB = {
   'Kestrel gunboat': () => { const k = new Kit(), h = hull(k, { L: 21, W: 3, D: 4, mat: 'alloy', bulk: 7 }), d = 3, s = h.z0;
     engine(k, 0, 1, s + 2, 2); k.set(0, 1, s + 4, 'fuel'); k.set(0, 1, s + 5, 'fuel'); k.set(1, 1, s + 5, 'pump'); k.set(-1, 0, s + 1, 'prop'); k.set(1, 0, s + 1, 'prop'); k.set(0, 0, s + 1, 'rudder'); k.set(0, 1, s + 9, 'magaz');
     turret(k, 0, d, s + 13, { ...KITS.light.o, cal: 57, len: 4 }); turret(k, 0, d, s + 4, { ...KITS.light.o, dir: 2 }); k.fill(-1, 1, d + 1, d + 1, s + 7, s + 9, 'cabin'); k.set(0, d + 1, s + 8, 'steel'); k.set(0, d + 2, s + 9, 'bridge'); pipes(k, [[0, 2, s + 4], [0, 2, s + 7], [0, 4, s + 7]]); k.set(0, d + 2, s + 7, 'funnel'); k.set(0, d + 2, s + 8, 'funnel'); k.set(0, d + 3, s + 9, 'look'); k.set(0, d + 1, s + 9, 'central'); return k.design('Kestrel gunboat'); },
+  'Stingray torpedo boat': () => { const k = new Kit(), h = hull(k, { L: 25, W: 3, D: 4, mat: 'alloy', bulk: 7 }), d = 3, s = h.z0;
+    engine(k, 0, 1, s + 2, 3); k.set(0, 1, s + 5, 'fuel'); k.set(0, 1, s + 6, 'fuel'); k.set(1, 1, s + 6, 'pump'); k.set(-1, 0, s + 1, 'prop'); k.set(1, 0, s + 1, 'prop'); k.set(0, 0, s + 1, 'rudder'); k.set(0, 1, s + 11, 'magaz');
+    turret(k, 0, d, s + 19, { ...KITS.light.o }); twin(k, 0, d, s + 13, 3, 'Torpedo'); k.fill(-1, 1, d + 1, d + 1, s + 7, s + 9, 'cabin'); k.set(0, d + 1, s + 8, 'steel'); k.set(0, d + 2, s + 9, 'bridge'); pipes(k, [[0, 2, s + 4], [0, 2, s + 7], [0, 4, s + 7]]); k.set(0, d + 2, s + 7, 'funnel'); k.set(0, d + 2, s + 8, 'funnel'); k.set(0, d + 3, s + 9, 'look'); k.set(0, d + 1, s + 9, 'central'); return k.design('Stingray torpedo boat'); },
   'Badger monitor': () => { const k = new Kit(), h = hull(k, { L: 27, W: 5, D: 4, mat: 'steel', deck: 'steel', bulk: 9 }), d = 3, s = h.z0;
     engine(k, 0, 1, s + 4, 2); k.set(0, 1, s + 6, 'fuel'); k.set(0, 1, s + 7, 'fuel'); k.set(2, 1, s + 6, 'pump'); k.set(-2, 1, s + 6, 'pump'); for (const x of [-1, 1]) k.set(x, 0, s + 1, 'prop'); k.set(0, 0, s + 1, 'rudder'); k.set(0, 1, s + 11, 'magaz');
     turret(k, 0, d, s + 17, { size: 2, guns: 1, cal: 150, len: 6, sh: 2, mat: 'steel', brake: true }); k.fill(-1, 1, d + 1, d + 1, s + 5, s + 9, 'cabin'); k.fill(-1, 1, d + 2, d + 2, s + 8, s + 9, 'steel'); k.set(0, d + 2, s + 8, 'bridge'); k.set(0, d + 2, s + 6, 'funnel'); k.set(0, d + 2, s + 5, 'funnel'); pipes(k, [[0, 3, s + 5], [0, 4, s + 5]]); k.set(0, d + 3, s + 8, 'fcs'); k.set(0, d + 3, s + 9, 'look'); k.set(0, d + 1, s + 8, 'central'); return k.design('Badger monitor'); },

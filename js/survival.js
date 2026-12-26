@@ -17,7 +17,7 @@ class Survival {
   constructor(W, me, mats) { this.W = W; this.me = me; this.crew = []; // the players' ships: one alone, more in co-op
     this.mats = mats; this.level = 1; this.t = 25; this.loot = []; this.got = 0; this.beaten = 0; W.survival = this; W.skill = 1; this.last = ''; if (me) this.join(me); }
   join(me) { this.crew.push(me); if (!this.me) this.me = me;
-    me.supply = true; for (const g of me.guns) g.left = Math.floor(g.s.rounds * .2); me.ammo = me.stores * IW.STORE * .5; me.fuel = me.tanks * IW.TANK * .7; }
+    me.supply = true; for (const g of me.guns) g.left = Math.floor(g.s.rounds * .2); for (const l of me.launchers) l.left = 0; me.ammo = me.stores * IW.STORE * .5; me.fuel = me.tanks * IW.TANK * .7; }
   up() { return this.crew.filter(m => !m.dead && !m.gone); }
   near(p) { let b = null, d = 1e9; for (const m of this.up()) { const q = Math.hypot(m.pos[0] - p[0], m.pos[2] - p[2]); if (q < d) { d = q; b = m; } } return b ? { m: b, d } : null; }
   foes() { return this.W.ships.filter(s => s.team && !s.dead).length; }
@@ -67,7 +67,7 @@ class Survival {
     const r = this.patch(m.b.keys(), m); let left = this.mats; const by = new Map(), out = [], q = [];
     for (const b of this.lost(m)) by.set(IW.cid(b.x, b.y, b.z), b); const near = (x, y, z) => { for (const d of IW.DIRS) { if (!IW.inGrid(x + d[0], y + d[1], z + d[2])) continue; const k = IW.cid(x + d[0], y + d[1], z + d[2]), b = by.get(k); if (b) { by.delete(k); q.push(b); } } };
     for (const b of m.b) if (b.alive) near(b.x, b.y, b.z);
-    while (q.length) { let k = 0; for (let i = 1; i < q.length; i++) if (q[i].y < q[k].y) k = i; const b = q.splice(k, 1)[0], v = valueOf(b); if (v > left) continue; left -= v; out.push({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r, c: b.c, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb }); near(b.x, b.y, b.z); }
+    while (q.length) { let k = 0; for (let i = 1; i < q.length; i++) if (q[i].y < q[k].y) k = i; const b = q.splice(k, 1)[0], v = valueOf(b); if (v > left) continue; left -= v; out.push({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r, c: b.c, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb, ms: b.ms }); near(b.x, b.y, b.z); }
     let n = r.n; if (out.length) { const put = m.refit(out); n += put.length; const c = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= c; r.cost += c; } return { cost: r.cost, n, left: this.bill(m) };
   }
 }
@@ -75,12 +75,12 @@ class Survival {
 const R = (v, n) => Math.round(v * n) / n;
 function keepShip(s) { // a ship as it is now, small enough to store
   const off = [], cut = [], hp = [], out = []; s.b.forEach((b, i) => { if (!b.alive) { off.push(i); if (b.off) cut.push(i); } else if (b.hp < T[b.t].hp) hp.push(i, R(b.hp, 10)); });
-  return { d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit: (s.fires || []).map(f => [f.i, R(f.t, 10)]), x: s.pos.map(v => R(v, 1000)), q: s.q.map(v => R(v, 1e5)), v: s.vel.map(v => R(v, 1000)), w: s.w.map(v => R(v, 1e4)), wl: s.wl0, n0: s.n0, thr: R(s.thr, 100), wat: s.comps.map(c => R(c.water, 100)), am: R(s.ammo, 10), fu: R(s.fuel, 10), ch: Math.round(s.charge), g: s.guns.map(g => [g.bi, Math.floor(g.left), Math.floor(g.max), Math.round(g.temp), g.k, R(g.cd, 10)]), yaw: s.turrets.map(t => R(t.yaw, 1000)), dead: s.dead ? s.why : '', at: s.deadAt, skill: s.skill, fi: s.fired || 0, hi: s.hits || 0 };
+  return { d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit: (s.fires || []).map(f => [f.i, R(f.t, 10)]), x: s.pos.map(v => R(v, 1000)), q: s.q.map(v => R(v, 1e5)), v: s.vel.map(v => R(v, 1000)), w: s.w.map(v => R(v, 1e4)), wl: s.wl0, n0: s.n0, thr: R(s.thr, 100), wat: s.comps.map(c => R(c.water, 100)), am: R(s.ammo, 10), fu: R(s.fuel, 10), ch: Math.round(s.charge), ml: s.launchers.map(l => [l.bi, Math.floor(l.left), R(l.cd, 10)]), g: s.guns.map(g => [g.bi, Math.floor(g.left), Math.floor(g.max), Math.round(g.temp), g.k, R(g.cd, 10)]), yaw: s.turrets.map(t => R(t.yaw, 1000)), dead: s.dead ? s.why : '', at: s.deadAt, skill: s.skill, fi: s.fired || 0, hi: s.hits || 0 };
 }
 function putShip(W, S, team) {
   const d = IW.unpack(S.d), s = new Ship(W, d, { team, player: !team }), off = new Set(S.off), cut = new Set(S.cut); s.wl0 = S.wl; s.supply = !team; for (const i of off) { const b = s.b[i]; b.alive = false; b.hp = 0; b.off = cut.has(i); s.grid[IW.cid(b.x, b.y, b.z)] = -1; } for (let i = 0; i < S.hp.length; i += 2) s.b[S.hp[i]].hp = S.hp[i + 1];
   if (off.size) { s.findHoles(); s.refresh(); } s.pos = S.x.slice(); s.q = S.q.slice(); IW.qmat(s.q, s.R); s.vel = S.v.slice(); s.w = S.w.slice(); s.thr = S.thr; s.n0 = S.n0; s.comps.forEach((c, i) => { c.water = clamp(S.wat[i] || 0, 0, c.cells.length); }); s.water = s.comps.reduce((a, c) => a + c.water, 0); s.ammo = Math.min(S.am, s.stores * IW.STORE); s.fuel = Math.min(S.fu, s.tanks * IW.TANK); s.charge = Math.min(+S.ch || 0, s.pow.batts * IW.BATT);
-  const by = new Map(s.guns.map(g => [g.bi, g])); for (const [bi, left, max, temp, k, cd] of S.g) { const g = by.get(bi); if (g) { g.left = left; g.max = max; g.temp = temp; g.cd = cd; if (k < g.seq.length) { g.k = k; g.s = g.L[g.seq[k]].s; } } } s.turrets.forEach((t, i) => { t.yaw = t.want = S.yaw[i] || 0; }); for (const [i, t] of S.lit) s.light(i, t, null); if (S.dead) { s.dead = true; s.why = S.dead; s.deadAt = S.at; } if (S.skill) s.skill = S.skill; s.fired = S.fi; s.hits = S.hi; W.ships.push(s); return s;
+  const by = new Map(s.guns.map(g => [g.bi, g])); for (const [bi, left, max, temp, k, cd] of S.g) { const g = by.get(bi); if (g) { g.left = left; g.max = max; g.temp = temp; g.cd = cd; if (k < g.seq.length) { g.k = k; g.s = g.L[g.seq[k]].s; } } } for (const [bi, left, cd] of S.ml || []) { const l = s.launchers.find(l => l.bi === bi); if (l) { l.left = clamp(+left || 0, 0, l.max); l.cd = +cd || 0; } } s.turrets.forEach((t, i) => { t.yaw = t.want = S.yaw[i] || 0; }); for (const [i, t] of S.lit) s.light(i, t, null); if (S.dead) { s.dead = true; s.why = S.dead; s.deadAt = S.at; } if (S.skill) s.skill = S.skill; s.fired = S.fi; s.hits = S.hi; W.ships.push(s); return s;
 }
 const keepSea = (W, V) => ({ v: 1, when: Date.now(), time: R(W.time, 1000), sea: W.sea, mats: V.mats, level: V.level, t: R(V.t, 10), got: V.got, beaten: V.beaten, last: V.last, loot: V.loot.map(l => [R(l.p[0], 10), R(l.p[2], 10), R(l.v[0], 100), R(l.v[1], 100), l.val, R(l.r, 100)]), foes: W.ships.filter(s => s.team && !s.gone).map(keepShip) });
 const keepRun = (W, me, V) => ({ ...keepSea(W, V), me: keepShip(me) });
