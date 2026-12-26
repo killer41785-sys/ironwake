@@ -2,7 +2,7 @@
 :root{color-scheme:light;--en:#eef0ea;--en2:#dde1d9;--ink:#14191a;--mid:#4d5757;--red:#c8281b;--sea:#0f5a58;--line:#b4bab1}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#a9b3b2;color:var(--ink);font:500 15px/1.4 Saira,"Arial Narrow",Arial,sans-serif;font-stretch:87.5%;user-select:none;-webkit-user-select:none}
-#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none;filter:saturate(1.001)} /* the filter makes the browser draw the 3D picture into the page itself; as a layer of its own, some Nvidia cards with several monitors flash old pictures of the page (the loading screen) */
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:var(--en);border:1px solid var(--line);border-radius:3px;padding:6px 11px;min-height:36px;cursor:pointer}
 button:hover{background:#fff}button:disabled{opacity:.45;cursor:default}

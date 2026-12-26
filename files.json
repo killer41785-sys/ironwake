@@ -1,5 +1,5 @@
 {
- "version": "1.25",
+ "version": "1.26",
  "app": 1,
  "files": {
   "index.html": [
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   24618,
-   "29d1733e3958ec36209248ad120c301cbdbc0feb899ebd5b71de1e2e7e57ad54"
+   24685,
+   "745bb0c43d24b87d0efd49cb59378c561b6b5fd928062177369ad4a3ae2f644c"
   ],
   "js/peer.js": [
    7950,
@@ -48,7 +48,7 @@
   ],
   "js/sim.js": [
    117034,
-   "b30fdcee2a28fb1217523837e804dec6ec7eda89d24191ae018e9a9216b03941"
+   "6dc534681390591a8b9bbca9cc757e1685745623c3613aaf0e30e7a38bbabaeb"
   ],
   "js/survival.js": [
    15343,
@@ -63,8 +63,8 @@
    "8ba5186801ca7ab1fa351314a1ef7495e6c1b6a2af95115738017b4b846b0ffa"
   ],
   "style.css": [
-   16381,
-   "87dfdedf5a9008e28cc657a8f4a2e4c2ae4dc4a357af69b9dba798c3b108539c"
+   16596,
+   "4af6463a0bcf816b2d8e38d8cac8a5043d077b1d388b61b844bf00aa2fd9b2b3"
   ],
   "vendor/OFL.txt": [
    4488,
