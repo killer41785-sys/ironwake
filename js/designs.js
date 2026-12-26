@@ -26,15 +26,15 @@ function hull(k, o) { // a closed, bulkheaded ship hull
 /* Turrets. (x, y, z) is the ring; the gunhouse sits on the layer above. dir 0 faces the bow, 2 the stern. */
 function turret(k, x, y, z, o) {
   const f = o.dir === 2 ? -1 : 1, r = o.dir === 2 ? 2 : 0, cfg = { cal: o.cal, ch: o.ch || 1, sh: o.sh || 0 }, P = (dx, dy, dz, t, rr = 0, q) => k.set(x + dx * f, y + dy, z + dz * f, t, rr, q), W = (dx, dy, dz, a, b) => P(dx, dy, dz, T[o.mat].id + 4, wedgeRot(f > 0 || a > 3 ? a : (a + 2) % 4, f > 0 || b > 3 ? b : (b + 2) % 4));
-  const gun = (dx, dz) => { P(dx, 1, dz, 'breech', r, cfg); for (let i = 1; i <= o.len; i++) P(dx, 1, dz + i, i === o.len && o.brake ? 'brake' : i === 1 && o.rot ? 'rotary' : o.len > 2 && i === Math.ceil(o.len * .6) ? 'evac' : o.bar || 'barrel', r); };
+  const gun = (dx, dz) => { P(dx, 1, dz, 'breech', r, cfg); for (let i = 1; i <= o.len; i++) P(dx, 1, dz + i, i === o.len && o.brake ? 'brake' : i === 1 && o.rot ? 'rotary' : o.len > 2 && !o.rail && i === Math.ceil(o.len * .6) ? 'evac' : o.bar || 'barrel', r); };
   k.set(x, y, z, o.size === 1 ? 'ringS' : o.size === 2 ? 'ringM' : 'ringL'); const M = o.mat;
   if (o.size === 1) { gun(0, 0); P(-1, 1, 0, 'loader'); P(1, 1, 0, 'ammo'); P(0, 1, -1, o.rot ? 'drive' : 'recoil'); P(-1, 1, -1, 'vent'); P(1, 1, -1, 'fcs'); W(-1, 1, 1, 2, 5); W(1, 1, 1, 2, 5); P(-1, 2, 0, M); P(1, 2, 0, M); P(0, 2, 0, 'gcomp'); P(0, 2, -1, 'vent'); }
   else {
     const R = o.size, xs = o.guns === 1 ? [0] : o.guns === 2 ? [-1, 1] : [-2, 0, 2];
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const e = Math.abs(a) === R || Math.abs(b) === R, c = Math.abs(a) === R && Math.abs(b) === R; if (c) { W(a, 1, b, a > 0 ? 3 : 1, b > 0 ? 2 : 0); continue; } if (e) P(a, 1, b, M); if (e) { if (b === R) W(a, 2, b, 2, 5); else if (b === -R) W(a, 2, b, 0, 5); else W(a, 2, b, a > 0 ? 3 : 1, 5); } else P(a, 2, b, M); }
-    const zb = R - 2 + (R === 2 ? 0 : 0), seq = R === 2 ? ['loader', 'recoil', 'loader', 'ammo', 'loader', 'ammo'] : o.cal > 200 ? ['recoil', 'chamber', 'loader', 'chamber', 'recoil', 'loader', 'ammo', 'chamber', 'ammo', 'loader', 'loader', 'ammo', 'chamber', 'ammo', 'loader'] : ['recoil', 'loader', 'loader', 'loader', 'recoil', 'loader', 'ammo', 'loader', 'ammo', 'loader', 'loader', 'ammo', 'loader', 'ammo', 'loader']; let q = 0;
+    const zb = R - 2 + (R === 2 ? 0 : 0), seq = o.rail ? ['capac', 'ammo', 'capac', 'pulse', 'capac'] : R === 2 ? ['loader', 'recoil', 'loader', 'ammo', 'loader', 'ammo'] : o.cal > 200 ? ['recoil', 'chamber', 'loader', 'chamber', 'recoil', 'loader', 'ammo', 'chamber', 'ammo', 'loader', 'loader', 'ammo', 'chamber', 'ammo', 'loader'] : ['recoil', 'loader', 'loader', 'loader', 'recoil', 'loader', 'ammo', 'loader', 'ammo', 'loader', 'loader', 'ammo', 'loader', 'ammo', 'loader']; let q = 0;
     for (let b = R - 1; b > -R; b--) for (let a = -R + 1; a < R; a++) { if (b > zb) { if (!xs.includes(a)) P(a, 1, b, M); continue; } if (b === zb && xs.includes(a)) continue; P(a, 1, b, seq[q++ % seq.length]); }
-    for (const a of xs) gun(a, zb); P(0, 2, 0, 'vent'); P(-1, 2, 0, 'vent'); P(1, 2, 0, 'vent'); P(0, 2, -1, 'fcs'); P(1, 2, -1, 'gcomp'); if (R === 3) for (const a of [-2, 2]) { P(a, 2, 0, 'vent'); P(a, 2, -1, 'vent'); }
+    for (const a of xs) gun(a, zb); P(0, 2, 0, 'vent'); P(-1, 2, 0, 'vent'); P(1, 2, 0, 'vent'); P(0, 2, -1, 'fcs'); P(1, 2, -1, 'gcomp'); if (o.rail) { P(-1, 2, 1, 'capac'); P(1, 2, 1, 'capac'); P(0, 2, 1, 'recoil'); P(-1, 2, -1, 'pulse'); } if (R === 3) for (const a of [-2, 2]) { P(a, 2, 0, 'vent'); P(a, 2, -1, 'vent'); }
   }
   // hoist below the ring, inside the hull
   if (o.hoist) for (let i = 1; i <= o.hoist; i++) { k.set(x, y - i, z, 'ammo'); if (o.size > 1) { k.set(x + 1, y - i, z, 'ammo'); k.set(x - 1, y - i, z, 'loader'); } }
@@ -55,6 +55,7 @@ const KITS = {
   mini: { name: 'Minigun, 20 mm', o: { size: 1, cal: 20, len: 5, sh: 0, mat: 'alloy', rot: 1, bar: 'jacket' } },
   medium: { name: 'Twin 120 mm turret', o: { size: 2, guns: 2, cal: 120, len: 6, sh: 1, mat: 'steel', brake: true } },
   heavy: { name: 'Triple 300 mm turret', o: { size: 3, guns: 3, cal: 300, len: 12, sh: 1, mat: 'armor', brake: false } },
+  rail: { name: 'Railgun turret, 120 mm', o: { size: 2, guns: 1, cal: 120, len: 10, mat: 'steel', bar: 'rail', rail: 1 } },
   eSmall: { name: 'Small engine, 4 MW', eng: [2, false, 1] },
   eBig: { name: 'Large engine, 8 MW', eng: [4, false, 1] },
   eGen: { name: 'Generator set, 4 MW', eng: [2, false, 1], gen: 1 },

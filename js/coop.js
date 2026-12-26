@@ -19,7 +19,7 @@ class FarWorld extends World {
   }
   drop(s) { s.gone = true; this.ships.splice(this.ships.indexOf(s), 1); this.by.delete(s.id); for (const o of this.ships) { o.con.delete(s.id); o.locks.delete(s.id); if (o.lock && o.lock.s === s) o.lock = null; } }
   setLoot(L) { this.survival.loot = L.map(l => ({ p: [l[0], 0, l[1]], v: [l[2], l[3]], val: l[4], r: l[5], ch: l[6] || 0 })); }
-  addShells(L) { for (const a of L || []) { const o = this.shells.find(s => s.id === a[0]), s = o || { id: a[0], t: 0 }; s.p = [a[1], a[2], a[3]]; s.v = [a[4], a[5], a[6]]; s.g = { cal: a[7], k: a[8], ra: a[9] }; if (!o) this.shells.push(s); } }
+  addShells(L) { for (const a of L || []) { const o = this.shells.find(s => s.id === a[0]), s = o || { id: a[0], t: 0 }; s.p = [a[1], a[2], a[3]]; s.v = [a[4], a[5], a[6]]; s.g = { cal: a[7], k: a[8], ra: a[9], rail: a[10] }; if (!o) this.shells.push(s); } }
   setMissiles(L, at) { const was = new Map(this.missiles.map(m => [m.id, m])); this.missiles = L.map(a => { const m = was.get(a[0]) || { id: a[0], t: 0 }; Object.assign(m, { d: [a[6], a[7], a[8]], sp: a[9], g: { k: a[1], cal: a[2], len: a[12] }, by: { team: a[10] }, lit: a[11] }); const x = this.time - at; m.p = [0, 1, 2].map(i => a[3 + i] + m.d[i] * m.sp * x); return m; }); }
   hear(m) { const g = m.at - performance.now() / 1000; this.gap = g > this.gap ? g : lerp(this.gap, g, .004); this.q.push(m); if (this.q.length > 400) this.q.splice(0, this.q.length - 400, ...this.q.slice(0, this.q.length - 400).filter(q => q.t === 's' && q.ev).map(q => ({ ...q, old: true }))); }
   advance(dt) { // run the copy a moment behind the server, so there is always a next position to move towards

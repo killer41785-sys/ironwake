@@ -4,7 +4,7 @@
 (function (G) {
 'use strict';
 const IW = G.IW, { World, Ship, clamp } = IW, DT = 1 / 60, MAXP = 4, MAXFOE = 8, MAXCODE = 220000, MAXB = 12000;
-const STATES = ['idle', 'ready', 'loading', 'spin', 'turning', 'range', 'arc', 'masked', 'hot', 'empty', 'dead', 'wait'];
+const STATES = ['idle', 'ready', 'loading', 'spin', 'turning', 'range', 'arc', 'masked', 'hot', 'empty', 'dead', 'wait', 'power'];
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, r4 = v => Math.round(v * 1e4) / 1e4, fin = (v, a, b, d = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;
 const clean = (s, n) => String(s === undefined || s === null ? '' : s).replace(/[\u0000-\u001f\u007f<>&"]/g, '').trim().slice(0, n);
 const SEAS = [.25, 1, 1.8, 2.8], RANGES = [600, 1200, 2000, 3000], SKILLS = [1.8, 1, .5];
@@ -83,7 +83,7 @@ class Room {
   }
   note(s, tell) { this.seen.set(s.id, { b: s.b, lr: s.lastRebuild, hp: s.b.map(b => Math.ceil(b.hp)), n: 0, f: '' }); if (tell) this.ev.push({ k: 'ship', S: this.pack(s) }); }
   full(p) { this.drain(); this.to(p, { t: 'full', time: r3(this.W.time), sea: this.W.sea, mode: this.set.mode, me: p.id, S: this.W.ships.map(s => this.pack(s)), sh: this.W.shells.filter(s => this.fly.has(s.id)).map(s => this.shell(s)), loot: this.loot(), who: [...this.P.values()].map(q => [q.id, q.name]) }); }
-  shell(s) { return [s.id, ...s.p.map(r2), ...s.v.map(v => Math.round(v * 10) / 10), Math.round(s.g.cal), +s.g.k.toPrecision(3), s.g.ra || 0]; }
+  shell(s) { return [s.id, ...s.p.map(r2), ...s.v.map(v => Math.round(v * 10) / 10), Math.round(s.g.cal), +s.g.k.toPrecision(3), s.g.ra || 0, s.g.rail || 0]; }
   loot() { return this.sv ? this.sv.loot.map(l => [r2(l.p[0]), r2(l.p[2]), r2(l.v[0]), r2(l.v[1]), l.val, r2(l.r), l.ch || 0]) : null; }
   drain() { // turn what happened in the world into something that can be sent
     const W = this.W; for (const s of W.ships) { const q = this.seen.get(s.id); if (!q || q.b !== s.b) this.note(s, true); else if (q.lr !== s.lastRebuild) { q.lr = s.lastRebuild; q.rb = 1; } }

@@ -1,5 +1,5 @@
 {
- "version": "1.31",
+ "version": "1.32",
  "app": 1,
  "files": {
   "index.html": [
@@ -7,20 +7,20 @@
    "e691b615f9e8c2c32d538a85883172121e83b6dab91d5f318654d18f4bdd71f2"
   ],
   "js/battle.js": [
-   55314,
-   "9f7a2e4da95c66c6cd687bed6768c35ddbf17cdff7b47c1aa922d11279c3dba1"
+   55538,
+   "be7c841264cbd0e669ac7959b17457cdcaccafeaadd8d4c700408db27cf75501"
   ],
   "js/control.js": [
    6010,
    "24d722950c2418bed48eadf05accbc2572972cf348a8d161d8c621ede4027420"
   ],
   "js/coop.js": [
-   22738,
-   "5abd7737bbfcd840bc61895d99993db325b500122e3f7524930e5c254d057786"
+   22751,
+   "4942a9b9c05505f709b1b963cb398388ae6887bba494db34b36a5217706d4f56"
   ],
   "js/designs.js": [
-   28129,
-   "bab9fd08ba1767c2c7d37a143c42f3afc0ca65fdb3a802f46f290aabef7d2a20"
+   28424,
+   "925327df5e82c4ebde9a0910212e1c6bda84891887bb0a6a54e4c41acbe45ef1"
   ],
   "js/hitcam.js": [
    8496,
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   31606,
-   "2de4bd7919c64fffd959d59408f2ddc2ecbe390bb8503032d19e0330e9e91b10"
+   32102,
+   "0da7a9b9970c28c8fc3e2ac71aa70e8469d4ac6e5c81bee2b993d2fb3a93b277"
   ],
   "js/misshop.js": [
    8471,
@@ -43,16 +43,16 @@
    "d4e33b94163ad163dad85e59d5687559c3bd5189317bcfde1973bbf20394fdf6"
   ],
   "js/render.js": [
-   55574,
-   "8449eec39c98b69b1295b3c695d4f214b261abc3b0693448d83cfabe0f5cb1a8"
+   58563,
+   "4c47a6ea1eba5112aee721f52433bb9947fdc3c11d2000d5ac8453a57c0a37c0"
   ],
   "js/room.js": [
-   19285,
-   "2c9a990096e2c2b976c88b831af05af51d69fe66be4b77a05a9a5f22fff162e2"
+   19309,
+   "9134fc569495bb41dbec6d7fd54ca8c69bd99ee279397b0477165dbd50e84780"
   ],
   "js/sim.js": [
-   143132,
-   "86a0dd7a4237d5c2498b60a675ae6320f753e50cc1cbf4e13fe726e7a2e86c21"
+   146904,
+   "f1be6fc7bc99412ddbba087835f15dad1a634364f045ce05c1e88667e08a1581"
   ],
   "js/survival.js": [
    18829,
@@ -63,8 +63,8 @@
    "2e4edb34c21195f00670b289dca2f5082de4798f43309f737b366a07bc57469a"
   ],
   "js/yard.js": [
-   62269,
-   "4895dca83cc503b632bc0ef2836226feef71699837619f3063130a9382a8f1f6"
+   63159,
+   "8e168b73c2d0d69dc82080bf03dc3f59185574ddcbf08ad472222bfd2ce9731d"
   ],
   "style.css": [
    18069,
