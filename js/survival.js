@@ -5,6 +5,7 @@ const IW = G.IW, { T, World, Ship, valueOf, clamp } = IW;
 const START = 8000;      // what the first ship and the starting materials are worth together
 const REACH = 40;        // metres from the hull at which floating materials are picked up
 const SALVAGE = .5;      // share of a wreck's remaining value that can be picked up
+const KILL = .4;         // share of a beaten ship's full price that always floats up, however badly it was shot to pieces (it2: kills should pay more)
 const WRECK = 4;         // seconds from being beaten to breaking up
 const LEVELS = [{ max: 10000, most: 2, gap: [90, 200], skill: 2.2 }]; // max = the most materials one enemy may be worth, most = how many at once, gap = seconds between arrivals. More levels go here
 const AWAY = 5500;       // an enemy left this far behind gives up
@@ -42,10 +43,10 @@ class Survival {
     const kg = Math.min(room, cost / PRICE[what] * 1000); this.mats -= cost; m[what] += kg; return { kg, cost };
   }
   remove(s) { const W = this.W; s.gone = true; W.ships.splice(W.ships.indexOf(s), 1); for (const o of W.ships) { o.con.delete(s.id); if (o.lock && o.lock.s === s) o.lock = null; o.locks.delete(s.id); } }
-  worth(s) { let v = 0; for (const b of s.b) if (b.alive) v += valueOf(b) * clamp(b.hp / T[b.t].hp, 0, 1); return Math.round(v * SALVAGE); }
+  worth(s) { let v = 0; for (const b of s.b) if (b.alive) v += valueOf(b) * clamp(b.hp / T[b.t].hp, 0, 1); return Math.round(s.cost * KILL + v * SALVAGE); }
   breakUp(s) { // what is left of a beaten ship becomes floating materials
-    const W = this.W, val = this.worth(s), left = []; s.b.forEach((b, i) => { if (b.alive) left.push(i); }); if (val > 0) { const n = clamp(Math.round(val / 220), 3, 16); let rest = val;
-      for (let i = 0; i < n; i++) { const v = i === n - 1 ? rest : Math.floor(val / n); rest -= v; if (v <= 0) continue; const p = s.blockWorld(left[Math.random() * left.length | 0]), a = Math.random() * 6.283, q = 2 + Math.random() * 5; this.loot.push({ p: [p[0], 0, p[2]], v: [Math.cos(a) * q, Math.sin(a) * q], val: v, r: a }); } }
+    const W = this.W, val = this.worth(s), left = []; s.b.forEach((b, i) => { if (b.alive) left.push(i); }); const from = left.length ? left : [0]; if (val > 0) { const n = clamp(Math.round(val / 220), 3, 16); let rest = val;
+      for (let i = 0; i < n; i++) { const v = i === n - 1 ? rest : Math.floor(val / n); rest -= v; if (v <= 0) continue; const p = s.blockWorld(from[Math.random() * from.length | 0]), a = Math.random() * 6.283, q = 2 + Math.random() * 5; this.loot.push({ p: [p[0], 0, p[2]], v: [Math.cos(a) * q, Math.sin(a) * q], val: v, r: a }); } }
     W.events.push({ k: 'wreck', ship: s, val, blocks: left.map(i => ({ i, p: s.blockWorld(i) })) }); this.remove(s);
   }
   /* ---------- building at sea: every change is paid for from the materials ---------- */

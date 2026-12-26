@@ -1,5 +1,5 @@
 {
- "version": "1.23",
+ "version": "1.25",
  "app": 1,
  "files": {
   "index.html": [
@@ -7,8 +7,8 @@
    "c0f53841d469f3495948d23614f3b40cc6d0ecdcaa3b3bab189fbb62097096eb"
   ],
   "js/battle.js": [
-   42682,
-   "1ddfe8d45c6b5cb58bc2b3657117d0c22a47724f5de7e8acf3c53f0e8006370c"
+   42900,
+   "20fc9184c42c42286021a6dc1f982646acde05c46d7437108ddcda4304165e5c"
   ],
   "js/control.js": [
    6010,
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   24478,
-   "2f10deed93bd582c68ebdee422d11ac02be91485ee594eab7abee92815298c16"
+   24618,
+   "29d1733e3958ec36209248ad120c301cbdbc0feb899ebd5b71de1e2e7e57ad54"
   ],
   "js/peer.js": [
    7950,
@@ -47,12 +47,12 @@
    "5e8edfb3cb4e77e60afea944f76b9857a6fe698ffa24966c0449b9ce20bf23d3"
   ],
   "js/sim.js": [
-   116436,
-   "650b009bf5d591a19dc1a7a5bf79b943e6ed42cf74492ed1f79f55c081d08116"
+   117034,
+   "b30fdcee2a28fb1217523837e804dec6ec7eda89d24191ae018e9a9216b03941"
   ],
   "js/survival.js": [
-   15136,
-   "4f75e79b47ae3fb0c07dfd78b978c9cbb4081cdb19e99a3cec2ee282fd3d9c5e"
+   15343,
+   "cf0643e3f5d390e066585cb7421416ffd4e802966673dccc2c3de8249ad3aa5b"
   ],
   "js/workshop.js": [
    16037,
@@ -63,8 +63,8 @@
    "8ba5186801ca7ab1fa351314a1ef7495e6c1b6a2af95115738017b4b846b0ffa"
   ],
   "style.css": [
-   16312,
-   "65625b47df2cfde61488dbcd300c220abaa629cde4148ccf0d7e15cfd653b2b3"
+   16381,
+   "87dfdedf5a9008e28cc657a8f4a2e4c2ae4dc4a357af69b9dba798c3b108539c"
   ],
   "vendor/OFL.txt": [
    4488,
