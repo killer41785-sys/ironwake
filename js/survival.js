@@ -70,6 +70,22 @@ class Survival {
     let n = r.n; if (out.length) { const put = m.refit(out); n += put.length; const c = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= c; r.cost += c; } return { cost: r.cost, n, left: this.bill(m) };
   }
 }
+/* ---------- a saved run ---------- */
+const R = (v, n) => Math.round(v * n) / n;
+function keepShip(s) { // a ship as it is now, small enough to store
+  const off = [], cut = [], hp = [], out = []; s.b.forEach((b, i) => { if (!b.alive) { off.push(i); if (b.off) cut.push(i); } else if (b.hp < T[b.t].hp) hp.push(i, R(b.hp, 10)); });
+  return { d: IW.pack({ name: s.name, blocks: s.b, fc: s.fc }), off, cut, hp, lit: (s.fires || []).map(f => [f.i, R(f.t, 10)]), x: s.pos.map(v => R(v, 1000)), q: s.q.map(v => R(v, 1e5)), v: s.vel.map(v => R(v, 1000)), w: s.w.map(v => R(v, 1e4)), wl: s.wl0, n0: s.n0, thr: R(s.thr, 100), wat: s.comps.map(c => R(c.water, 100)), am: R(s.ammo, 10), fu: R(s.fuel, 10), g: s.guns.map(g => [g.bi, Math.floor(g.left), Math.floor(g.max), Math.round(g.temp), g.k, R(g.cd, 10)]), yaw: s.turrets.map(t => R(t.yaw, 1000)), dead: s.dead ? s.why : '', at: s.deadAt, skill: s.skill, fi: s.fired || 0, hi: s.hits || 0 };
+}
+function putShip(W, S, team) {
+  const d = IW.unpack(S.d), s = new Ship(W, d, { team, player: !team }), off = new Set(S.off), cut = new Set(S.cut); s.wl0 = S.wl; s.supply = !team; for (const i of off) { const b = s.b[i]; b.alive = false; b.hp = 0; b.off = cut.has(i); s.grid[IW.cid(b.x, b.y, b.z)] = -1; } for (let i = 0; i < S.hp.length; i += 2) s.b[S.hp[i]].hp = S.hp[i + 1];
+  if (off.size) { s.findHoles(); s.refresh(); } s.pos = S.x.slice(); s.q = S.q.slice(); IW.qmat(s.q, s.R); s.vel = S.v.slice(); s.w = S.w.slice(); s.thr = S.thr; s.n0 = S.n0; s.comps.forEach((c, i) => { c.water = clamp(S.wat[i] || 0, 0, c.cells.length); }); s.water = s.comps.reduce((a, c) => a + c.water, 0); s.ammo = Math.min(S.am, s.stores * IW.STORE); s.fuel = Math.min(S.fu, s.tanks * IW.TANK);
+  const by = new Map(s.guns.map(g => [g.bi, g])); for (const [bi, left, max, temp, k, cd] of S.g) { const g = by.get(bi); if (g) { g.left = left; g.max = max; g.temp = temp; g.cd = cd; if (k < g.seq.length) { g.k = k; g.s = g.L[g.seq[k]].s; } } } s.turrets.forEach((t, i) => { t.yaw = t.want = S.yaw[i] || 0; }); for (const [i, t] of S.lit) s.light(i, t, null); if (S.dead) { s.dead = true; s.why = S.dead; s.deadAt = S.at; } if (S.skill) s.skill = S.skill; s.fired = S.fi; s.hits = S.hi; W.ships.push(s); return s;
+}
+const keepSea = (W, V) => ({ v: 1, when: Date.now(), time: R(W.time, 1000), sea: W.sea, mats: V.mats, level: V.level, t: R(V.t, 10), got: V.got, beaten: V.beaten, last: V.last, loot: V.loot.map(l => [R(l.p[0], 10), R(l.p[2], 10), R(l.v[0], 100), R(l.v[1], 100), l.val, R(l.r, 100)]), foes: W.ships.filter(s => s.team && !s.gone).map(keepShip) });
+const keepRun = (W, me, V) => ({ ...keepSea(W, V), me: keepShip(me) });
+function loadSea(o) { // the sea as it was, without the players' ships -> {W, sv}, or an error is thrown when the save is damaged
+  if (!o || o.v !== 1) throw Error('not a save'); const W = new World({ sea: o.sea, skill: 1 }); W.time = o.time; const sv = new Survival(W, null, o.mats); Object.assign(sv, { level: o.level, t: o.t, got: o.got, beaten: o.beaten, last: o.last, loot: o.loot.map(l => ({ p: [l[0], 0, l[1]], v: [l[2], l[3]], val: l[4], r: l[5] })) }); return { W, sv, foes: () => { for (const f of o.foes) putShip(W, f, 1); } }; }
+function loadRun(o) { const { W, sv, foes } = loadSea(o), me = putShip(W, o.me, 0); sv.me = me; sv.crew.push(me); foes(); return { W, me, sv }; }
 Ship.prototype.refit = function (add) { // put new blocks on a living ship and work everything out again. Returns the blocks that really went on
   const old = this.b, gunOf = new Map(this.guns.map(g => [old[g.bi], g])), yaw = new Map(this.turrets.map(t => [old[t.ring], t.yaw])), was = this.comp, wet = this.comps; let b, all, turrets, grid;
   for (let pass = 0; pass < 4; pass++) {
@@ -86,6 +102,6 @@ Ship.prototype.refit = function (add) { // put new blocks on a living ship and w
   if (this.guns.length) this.pref = clamp(280 + this.mainCal * 3.6, 350, 1500); return b.slice(b.length - add.length);
 };
 const step = World.prototype.step; World.prototype.step = function (dt) { step.call(this, dt); if (this.survival) this.survival.step(dt); };
-Object.assign(IW, { Survival, enemiesOf, PRICE, START, REACH });
+Object.assign(IW, { Survival, keepRun, loadRun, keepSea, loadSea, keepShip, putShip, enemiesOf, PRICE, START, REACH });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
