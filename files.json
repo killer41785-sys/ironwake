@@ -1,5 +1,5 @@
 {
- "version": "1.41",
+ "version": "1.42",
  "app": 1,
  "files": {
   "index.html": [
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   35364,
-   "b6b3fe3c7a1fb39b3ee757bf44f160b16421f86a4279c583514cfd12a2a3c4cb"
+   35489,
+   "c11b5e51fec9aabbf62ab3f98ed5437124a5d8cb3e524b83502dcd6cdd6a13ec"
   ],
   "js/misshop.js": [
    9469,
@@ -51,24 +51,24 @@
    "33611ff0eb2401dbb8e0eb3ddc007f338a9763198f27ad110889d998f2f9f506"
   ],
   "js/sim.js": [
-   163448,
-   "0c78f2b424e879360f95e3b844d3a45b15987d8d09bd96b738529a4405b709b7"
+   172006,
+   "21927719c59c0024b053e1c18e23267bc482a8c50bdc7de325f91bf77b1d1b22"
   ],
   "js/survival.js": [
    23718,
    "3388d69f1316525d0dd9e0966f6c83eb4a75e93b1b227b8d893bc817c04e7bd3"
   ],
   "js/workshop.js": [
-   16860,
-   "6bc5d8630f483d1a9acb4e3d0495095700209339f29e0d35dcaf6ce3da131445"
+   27465,
+   "4f15a98ed700b4bbc6f665e67f6078d55301df094863ce2c6d418eecf61a8da6"
   ],
   "js/yard.js": [
    72852,
    "69a0d9f3edd01096da1ecad49bb741f01525cecbabbd67f31f920d541dcf9c6a"
   ],
   "style.css": [
-   18887,
-   "38adb70922dc55dda36da86691c0fda911a7ed15aa94f699c77e22de863ae3a6"
+   19133,
+   "4109f7737ee221e97bd4e9e430cc4aa4ca4de44997653a2247e17768bc7e36f7"
   ],
   "vendor/OFL.txt": [
    4488,

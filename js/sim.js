@@ -132,6 +132,23 @@ const BODIES = [
   { key: 'APFSDS', name: 'Dart (APFSDS)', max: 2, desc: 'A thin heavy dart in a sleeve that falls away. Very fast, flies flat and goes through the most armour, but makes a small hole.' },
   { key: 'CAN', name: 'Canister', max: 15, desc: 'Full of steel pellets. With a contact fuze it opens at the muzzle like a shotgun. With a timer or proximity fuze it opens near the target.' },
   { key: 'CLUSTER', name: 'Cluster', max: 40, desc: 'Carries bomblets that share the filling. With a timer or proximity fuze they rain down on the target.' }];
+/* A stacked round (spec.st): up to 4 stages from the nose to the tail, each { k kind, l its length in % of a usual shell, d how many metres it waits after the stage before it (0 = by itself; only behind a point or dart) }. The order says when each goes
+   off: a charge in front of the first point or dart goes off on contact, one behind it travels with it and goes off inside. The round is as long as
+   its nose and stages together (STNOSE, STLEN), so more stages make it longer, heavier and slower to load.
+   m weight per length, pk how well it pierces, ke = goes through by speed, tnt / inc / emp share of the weight, min shortest length */
+const STAGES = [
+  { key: 'AP', name: 'Solid point', b: 0, ke: 1, m: 1, pk: 1, min: 25, desc: 'Goes through by weight and speed. Longer is better.' },
+  { key: 'APHE', name: 'Solid point with explosive', b: 0, ke: 1, m: .95, pk: .86, tnt: .035, min: 30, desc: 'Goes through, then bursts inside.' },
+  { key: 'APFSDS', name: 'Dart', b: 4, ke: 1, m: .35, pk: 2.8, min: 50, desc: 'Goes through the most armour, but makes a small hole.' },
+  { key: 'APHEFSDS', name: 'Dart with explosive', b: 4, ke: 1, m: .36, pk: 2.6, tnt: .06, min: 55, desc: 'A dart with a small charge that bursts inside.' },
+  { key: 'HE', name: 'Explosive', b: 1, m: .8, tnt: .3, min: 20, desc: 'A blast.' },
+  { key: 'HEAT', name: 'Shaped charge', b: 2, m: .75, tnt: .05, min: 35, desc: 'A jet of metal that goes through armour at any range. Opens the way for what follows.' },
+  { key: 'HESH', name: 'Squash head', b: 3, m: .8, tnt: .25, min: 30, desc: 'Flattens on the plate and blows bits off the inside. Inside a ship it is only a blast.' },
+  { key: 'INC', name: 'Fire', b: 1, m: .8, inc: .3, min: 20, desc: 'Sets things on fire.' },
+  { key: 'EMP', name: 'EMP', b: 1, m: .8, emp: .3, min: 20, desc: 'Knocks out electronics.' },
+  { key: 'CAN', name: 'Pellets', b: 5, m: .85, n: 24, min: 25, desc: 'A cone of steel pellets.' },
+  { key: 'CL', name: 'Bomblets', b: 6, m: .8, tnt: .2, n: 12, min: 30, desc: 'Scatters small bombs.' }], STNOSE = 15, STLEN = 240, STMAX = 4;
+const stageList = L => { const o = L.slice(0, STMAX).map(q => { const k = lim(q && q.k, 0, STAGES.length - 1, 0) | 0; return { k, l: Math.round(lim(q && q.l, STAGES[k].min, 120, STAGES[k].min)), d: Math.round(lim(q && q.d, 0, 20, 0) * 2) / 2 }; }); let over = STNOSE + o.reduce((a, q) => a + q.l, 0) - STLEN; for (let i = o.length - 1; i >= 0 && over > 0; i--) { const cut = Math.min(over, o[i].l - STAGES[o[i].k].min); o[i].l -= cut; over -= cut; } return o; };
 const FUZES = [
   { key: 'contact', name: 'Contact', desc: 'Goes off when it hits something.' },
   { key: 'delay', name: 'Delay', unit: 'm', min: 0, max: 20, step: .5, desc: 'Goes off this far inside the ship. 0 picks a distance to suit the calibre.' },
@@ -146,17 +163,19 @@ const EXTRAS = [
   { bit: 16, name: 'Splinter sleeve', desc: 'Bursts into steel splinters. Takes a quarter of the filling.' },
   { bit: 32, name: 'Second charge', desc: 'For shaped charges: a second jet follows the first through the hole. Takes a fifth of the filling.' }];
 const PRESPEC = [{ b: 0, f: 1 }, { b: 0, f: 1, fill: 3.5 }, { b: 1, f: 0, fill: 15 }, { b: 2, f: 0, fill: 5 }];
-const RECIPES = [['Armour piercing', 0], ['AP explosive', 1], ['High explosive', 2], ['Shaped charge (HEAT)', 3], ['Tandem HEAT', { b: 2, fill: 15, x: 32 }], ['Squash head (HESH)', { b: 3, fill: 40 }], ['Dart (APFSDS)', { b: 4, f: 1, x: 2 }], ['Canister', { b: 5, n: 24 }], ['Shrapnel, timed', { b: 5, f: 3, n: 30 }], ['Flak, proximity', { b: 1, f: 4, v: 3, fill: 18, x: 16 }], ['Bunker buster', { b: 0, f: 2, v: 3, fill: 8, len: 130, x: 1 }], ['Cluster', { b: 6, f: 4, v: 8, fill: 35, n: 16 }], ['Incendiary', { b: 1, fill: 30, he: 2, inc: 8 }], ['EMP burst', { b: 1, f: 4, v: 4, fill: 30, he: 0, emp: 10 }], ['Rocket shell', { b: 1, fill: 30, x: 10 }]].map(([name, sh]) => ({ name, sh: typeof sh === 'number' ? sh : { name, ...sh } }));
+const RECIPES = [['Armour piercing', 0], ['AP explosive', 1], ['High explosive', 2], ['Shaped charge (HEAT)', 3], ['Tandem HEAT', { b: 2, fill: 15, x: 32 }], ['Squash head (HESH)', { b: 3, fill: 40 }], ['Dart (APFSDS)', { b: 4, f: 1, x: 2 }], ['Canister', { b: 5, n: 24 }], ['Shrapnel, timed', { b: 5, f: 3, n: 30 }], ['Flak, proximity', { b: 1, f: 4, v: 3, fill: 18, x: 16 }], ['Bunker buster', { b: 0, f: 2, v: 3, fill: 8, len: 130, x: 1 }], ['Cluster', { b: 6, f: 4, v: 8, fill: 35, n: 16 }], ['Incendiary', { b: 1, fill: 30, he: 2, inc: 8 }], ['EMP burst', { b: 1, f: 4, v: 4, fill: 30, he: 0, emp: 10 }], ['Rocket shell', { b: 1, fill: 30, x: 10 }], ['Jet, then dart', { x: 3, st: [{ k: 5, l: 45 }, { k: 2, l: 60 }] }], ['APHEFSDSHEATHECBC', { x: 3, st: [{ k: 4, l: 25 }, { k: 5, l: 45 }, { k: 3, l: 65 }] }]].map(([name, sh]) => ({ name, sh: typeof sh === 'number' ? sh : { name, ...sh } }));
 const lim = (v, a, b, d) => { v = +v; return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 function shellSpec(sh) { // a full, checked spec from a quick shell's number or from what a player made
   if (typeof sh === 'number' || !sh) sh = PRESPEC[sh | 0] || PRESPEC[0]; else if (sh.ok) return sh;
+  const st = Array.isArray(sh.st) && sh.st.length ? stageList(sh.st) : null; if (st) { const f = sh.f > 2 ? lim(sh.f, 0, 4, 0) | 0 : 0, F = FUZES[f]; return { ok: 1, b: 7, f, v: F.unit ? lim(sh.v, F.min, F.max, F.min) : 0, fill: 0, he: 10, inc: 0, emp: 0, len: STNOSE + st.reduce((a, q) => a + q.l, 0), x: lim(sh.x, 0, 63, 0) & 31, n: 20, name: String(sh.name || '').replace(/[<>&"]/g, '').slice(0, 24), st }; }
   const b = lim(sh.b, 0, 6, 0) | 0, f = lim(sh.f, 0, 4, 0) | 0, F = FUZES[f], x = lim(sh.x, 0, 63, 0) | 0, s = { ok: 1, b, f, v: F.unit ? lim(sh.v, F.min, F.max, F.min) : 0, fill: lim(sh.fill, 0, BODIES[b].max, 0), he: lim(sh.he, 0, 10, sh.inc || sh.emp ? 0 : 10), inc: lim(sh.inc, 0, 10, 0), emp: lim(sh.emp, 0, 10, 0), len: lim(sh.len, 60, 160, 100), x: b === 2 ? x : x & 31, n: Math.round(lim(sh.n, 4, 60, 20)), name: String(sh.name || '').replace(/[<>&"]/g, '').slice(0, 24) };
   if (!(s.he + s.inc + s.emp)) s.he = 10; return s;
 }
-const shellAuto = s => { const w = s.fill > 0 ? s.inc > s.he && s.inc >= s.emp ? ' fire' : s.emp > s.he ? ' EMP' : s.b === 0 ? 'HE' : '' : ''; return BODIES[s.b].key + w + ({ 2: ', depth', 3: ', timed', 4: ', proximity' }[s.f] || ''); };
+const stackName = s => s.st.map(q => STAGES[q.k].key).reverse().join('') + (s.x & 1 ? 'C' : '') + (s.x & 2 ? 'BC' : ''); // tail first, the way real ones are named
+const shellAuto = s => { if (s.st) return stackName(s); const w = s.fill > 0 ? s.inc > s.he && s.inc >= s.emp ? ' fire' : s.emp > s.he ? ' EMP' : s.b === 0 ? 'HE' : '' : ''; return BODIES[s.b].key + w + ({ 2: ', depth', 3: ', timed', 4: ', proximity' }[s.f] || ''); };
 const shellTag = sh => typeof sh === 'number' ? SHELLS[sh].key : shellSpec(sh).name || shellAuto(shellSpec(sh)); // short name for lists
 const shellId = sh => typeof sh === 'number' ? 'q' + sh : JSON.stringify(shellSpec(sh));
-const shellDesc = sh => { if (typeof sh === 'number') return SHELLS[sh].desc; const s = shellSpec(sh); return BODIES[s.b].name + ', ' + FUZES[s.f].name.toLowerCase() + ' fuze' + (s.f && s.v ? ' at ' + s.v + ' ' + FUZES[s.f].unit : '') + (s.fill ? ', ' + s.fill + '% filling' : ', no filling') + '.'; };
+const shellDesc = sh => { if (typeof sh === 'number') return SHELLS[sh].desc; const s = shellSpec(sh); if (s.st) return s.st.map(q => STAGES[q.k].name).join(', then ') + '. ' + s.len + '% of the usual length.'; return BODIES[s.b].name + ', ' + FUZES[s.f].name.toLowerCase() + ' fuze' + (s.f && s.v ? ' at ' + s.v + ' ' + FUZES[s.f].unit : '') + (s.fill ? ', ' + s.fill + '% filling' : ', no filling') + '.'; };
 const PAINTS = [null, '#6f7a80', '#3f4a50', '#9aa39c', '#7c2f27', '#2e4a57', '#5f6242', '#c9c4b4', '#1f2326'];
 
 const valueOf = b => b.t === 20 ? Math.max(20, Math.round(80 * Math.pow((b.cal || 120) / 120, 1.5))) : T[b.t].cost; // a block's worth in materials: bigger guns cost more
@@ -175,7 +194,7 @@ const MAGL = 8, MAGN = 20;
 function magOf(b) { const L = Array.isArray(b.mag) ? b.mag.slice(0, MAGL).map(q => ({ sh: q.sh, n: clamp(Math.round(q.n) || 1, 1, MAGN) })) : []; return L.length ? L : [{ sh: b.sh || 0, n: 1 }]; }
 function setMag(b, L) { L = magOf({ mag: L }); b.sh = L[0].sh; if (L.length > 1) b.mag = L; else delete b.mag; return b; }
 const magId = b => magOf(b).map(q => q.n + 'x' + shellId(q.sh)).join('+'), magTag = b => { const L = magOf(b); return L.map(q => (L.length > 1 && q.n > 1 ? q.n + ' ' : '') + shellTag(q.sh)).join(', '); };
-const plain = sh => { if (typeof sh === 'number' || !sh) return sh || 0; const s = shellSpec(sh); return s.b === 2 ? 3 : s.b === 0 || s.b === 4 ? (s.fill > 0 ? 1 : 0) : 2; }; // the standard shell nearest to a customized one
+const plain = sh => { if (typeof sh === 'number' || !sh) return sh || 0; const s = shellSpec(sh); if (s.st) return s.st.some(q => STAGES[q.k].ke) ? 1 : s.st[0].k === 5 ? 3 : 2; return s.b === 2 ? 3 : s.b === 0 || s.b === 4 ? (s.fill > 0 ? 1 : 0) : 2; }; // the standard shell nearest to a customized one
 const hasShop = blocks => blocks.some(b => b.t === 54 && b.alive !== false), custom = b => magOf(b).some(q => typeof q.sh === 'object');
 function loadGun(g, shop) { // work out every shell in the list; g.s is always the one in the barrel now
   g.L = magOf(g.p).map(q => { const own = shop && typeof q.sh === 'object', sh = g.p.rail ? own ? q.sh : slug() : shop ? q.sh : plain(q.sh); return { sh, n: q.n, s: gunStats({ ...g.p, sh }) }; }); g.seq = []; g.L.forEach((q, i) => { for (let k = 0; k < q.n; k++) g.seq.push(i); });
@@ -192,7 +211,7 @@ function gunStats(p) {
   if (p.rail) p = { ...p, sh: typeof p.sh === 'object' && p.sh ? p.sh : slug(), rot: false, brake: false, boost: false, evac: true };
   const six = p.rot ? p.nb || 6 : 1, mb = p.rot ? 1 : clamp(p.nb || 1, 1, MB), fL = p.fL || 0, fH = p.fH || 0, fJ = p.fJ || 0, drive = Math.min(p.drive || 0, p.load);
   const cal = p.cal / 1000, A = Math.PI * cal * cal / 4, Q = shellSpec(p.sh), len = Q.len / 100, x = Q.x, on = b => !!(x & b);
-  const fill = Q.fill / 100 * (on(4) ? .9 : 1) * (on(8) ? .67 : 1) * (on(16) ? .75 : 1) * (on(32) ? .8 : 1), S = { m: [1 - Q.fill / 70, 1 - Q.fill / 100, .8 - Q.fill / 100, .95 - Q.fill / 200, .3, .8, .8][Q.b] * len, pen: [1 - .04 * Q.fill, .25 - .002 * Q.fill, .2, .1, 2.8 - .1 * Q.fill, .1, .1][Q.b] * (on(2) ? .96 : 1) };
+  const fill = Q.fill / 100 * (on(4) ? .9 : 1) * (on(8) ? .67 : 1) * (on(16) ? .75 : 1) * (on(32) ? .8 : 1), S = Q.st ? { m: .1 + Q.st.reduce((a, q) => a + STAGES[q.k].m * q.l / 100, 0), pen: 1 } : { m: [1 - Q.fill / 70, 1 - Q.fill / 100, .8 - Q.fill / 100, .95 - Q.fill / 200, .3, .8, .8][Q.b] * len, pen: [1 - .04 * Q.fill, .25 - .002 * Q.fill, .2, .1, 2.8 - .1 * Q.fill, .1, .1][Q.b] * (on(2) ? .96 : 1) };
   const m = 13 * Math.pow(p.cal / 100, 3) * S.m, mp = p.rail ? 0 : .35 * p.ch * 13 * Math.pow(p.cal / 100, 3), rs = p.rail ? railShot(p, S.m) : null;
   const L = Math.max(.5, p.n), Vc = mp / 700;
   const eff = 1 - Math.pow(Vc / (Vc + A * L), .25);            // gas expands down the bore
@@ -200,7 +219,7 @@ function gunStats(p) {
   const g = { cal: p.cal, sh: p.sh, nb: p.rot ? six : mb, n: p.n, m, mp, v0, k: .5 * AIR * .3 * A / m * (Q.b === 4 ? .12 : 1) * (on(1) ? 1.08 : 1) * (on(2) ? .8 : 1) * (on(4) ? .7 : 1) * (rs ? Q.b === 0 ? .3 : Q.b === 4 ? 1 : .6 : 1), A, b: Q.b, f: Q.f, v: Q.v, pk: S.pen, cap: on(1), tandem: on(32), df: Q.b === 4 ? .35 : 1, ra: on(8) ? 120 : 0, spec: Q };
   if (rs) { g.rail = 1; g.E = rs.E; if (Q.b === 0 || Q.b === 4) { g.pk *= 1.5; g.df *= 2; } }
   g.impulse = (m * v0 + mp * 1300) * (p.brake ? .6 : 1) * (p.boost ? 1.25 : 1) * (p.evac ? .92 : 1);
-  g.reload = Math.max(p.rot ? Math.max(1 / 60, .12 / six) : .12 / mb, 3 * Math.pow(p.cal / 100, 1.6) * Math.sqrt(len) * (.75 + .25 * p.ch) / (1 + .6 * p.load * Math.min(1, 120 / p.cal)) / (1 + .4 * drive) / (p.rot ? six * 5 / 6 : 1 + .6 * (mb - 1)) /* barrels fire in turn while the others load */ / (p.evac ? 1.08 : 1)); if (rs) g.reload = Math.max(g.reload * .5, rs.t); /* no powder to handle, but the capacitors have to fill */
+  g.reload = Math.max(p.rot ? Math.max(1 / 60, .12 / six) : .12 / mb, 3 * Math.pow(p.cal / 100, 1.6) * Math.sqrt(len) * Math.max(1, len / 1.6) /* longer than an ordinary shell can be: awkward to handle */ * (.75 + .25 * p.ch) / (1 + .6 * p.load * Math.min(1, 120 / p.cal)) / (1 + .4 * drive) / (p.rot ? six * 5 / 6 : 1 + .6 * (mb - 1)) /* barrels fire in turn while the others load */ / (p.evac ? 1.08 : 1)); if (rs) g.reload = Math.max(g.reload * .5, rs.t); /* no powder to handle, but the capacitors have to fill */
   g.rounds = Math.max(3, Math.floor((400 + 4000 * p.ammo) / (m + mp)));
   g.heat = 42 * p.ch * Math.pow(p.cal / 120, .55) * Math.sqrt(5 / (p.n + 3)) * (1 + .2 * fL - .35 * fH) / (p.rot ? six * 4 / 6 : 1 + .6 * (mb - 1));
   if (rs) g.heat *= 1.4;
@@ -212,12 +231,23 @@ function gunStats(p) {
   g.push = g.impulse * (1 - .5 * g.buffer / (g.buffer + g.impulse));   // buffers soak up part of the shove on the ship
   g.clear = Math.exp(-g.reload / (6 / (1 + .6 * p.vent))); g.gas = p.evac ? 0 : GAS / (1 - (1 - GAS) * g.clear); g.evac = !!p.evac; g.rot = !!p.rot; g.aim = Math.min(3, 1 + .35 * (p.trav || 0));
   { const L = m * fill, w = Q.he + Q.inc + Q.emp; g.tnt = L * Q.he / w; g.inc = L * Q.inc / w; g.emp = L * Q.emp / w; g.frag = on(16) && (Q.b === 1 || Q.b === 0 || Q.b === 3) ? Math.round(clamp(8 + p.cal / 10, 8, 40)) : 0; g.load = g.tnt + g.inc + g.emp > 0 || g.frag > 0; }
-  if (Q.b > 4) { const n = Q.n, cm = m * (Q.b === 5 ? .75 : .65) / n; g.kid = kidOf(cm, Q.b === 5 ? 1 : .1, Q.b === 5 ? .8 : 1, { tnt: g.tnt / n, inc: g.inc / n, emp: g.emp / n }); g.kids = n; } else if (g.frag) g.kid = kidOf(m * .2 / g.frag, 1.5, .8, {});
+  if (Q.st) stackStats(g, Q, on); else if (Q.b > 4) { const n = Q.n, cm = m * (Q.b === 5 ? .75 : .65) / n; g.kid = kidOf(cm, Q.b === 5 ? 1 : .1, Q.b === 5 ? .8 : 1, { tnt: g.tnt / n, inc: g.inc / n, emp: g.emp / n }); g.kids = n; } else if (g.frag) g.kid = kidOf(m * .2 / g.frag, 1.5, .8, {});
   g.jet = Q.b === 2 ? 4.4 * p.cal * (1 - 1.2 * Math.max(0, Q.fill / 100 - .05)) : 0; g.spall = Q.b === 3 ? 1.4 * p.cal * Math.min(1, .4 + Q.fill / 50) : 0;
-  g.pen = g.jet || g.spall || penOf(g, v0); const flat = g.jet || g.spall;
-  const t1 = rangeTable(g); g.v1k = t1.v1k; g.pen1k = flat || penOf(g, t1.v1k); g.maxRange = t1.r[t1.r.length - 1];
+  g.pen = penAt(g, v0); const flat = !g.st && (g.jet || g.spall);
+  const t1 = rangeTable(g); g.v1k = t1.v1k; g.pen1k = flat || penAt(g, t1.v1k); g.maxRange = t1.r[t1.r.length - 1];
   const dT = g.heat / (g.reload * (1 + .3 * g.gas)) / g.coolK; g.steady = 20 + dT;     // temperature if you hold the trigger
   return g;
+}
+const penAt = (g, v) => g.st ? Math.max(0, ...g.st.map(a => a.jet || a.spall || (a.ke ? penOf(a, v) : 0))) : g.jet || g.spall || penOf(g, v); // the most any part of it goes through
+/* every stage of a stacked round gets figures of its own, as if it were a shell: World.stack hands them the hit one after the other */
+function stackStats(g, Q, on) {
+  const W = 13 * Math.pow(g.cal / 100, 3), room = (on(4) ? .9 : 1) * (on(8) ? .67 : 1) * (on(16) ? .75 : 1); g.tnt = g.inc = g.emp = 0;
+  g.st = Q.st.map(q => { const K = STAGES[q.k], m = W * K.m * q.l / 100, a = { cal: g.cal, A: g.A, k: g.k, m, b: K.b, ke: K.ke || 0, key: K.key, f: K.ke ? 1 : 0, v: 0, d: q.d, pk: (K.pk || .2) * (on(2) ? .96 : 1), df: K.b === 4 ? .35 : 1, cap: g.cap, tnt: m * (K.tnt || 0) * room, inc: m * (K.inc || 0) * room, emp: m * (K.emp || 0) * room, frag: 0, jet: 0, spall: 0 };
+    if (g.rail && K.ke) { a.rail = 1; a.pk *= 1.5; a.df *= 2; } a.load = a.tnt + a.inc + a.emp > 0; const big = clamp(.6 + .4 * q.l / 60, .6, 1.2);
+    if (K.key === 'HEAT') a.jet = 4.4 * g.cal * big; if (K.key === 'HESH') a.spall = 1.4 * g.cal * Math.min(1, big); if (on(16) && K.key === 'HE') { a.frag = Math.round(clamp(8 + g.cal / 10, 8, 40)); a.kid = kidOf(m * .2 / a.frag, 1.5, .8, {}); }
+    if (K.n) { a.kids = K.n; a.kid = kidOf(m * (K.b === 5 ? .75 : .65) / K.n, K.b === 5 ? 1 : .1, K.b === 5 ? .8 : 1, { tnt: a.tnt / K.n, inc: 0, emp: 0 }); }
+    g.tnt += a.tnt; g.inc += a.inc; g.emp += a.emp; g.frag = Math.max(g.frag, a.frag); if (a.frag) g.kid = a.kid; return a; });
+  g.load = g.tnt + g.inc + g.emp > 0;
 }
 // a pellet, a splinter or a bomblet: a small shell of its own
 function kidOf(m, pk, df, load) { const cal = 130 * Math.cbrt(m / 13), c = cal / 1000, A = Math.PI * c * c / 4, has = load.tnt + load.inc + load.emp > 0; return { cal, m, mp: 0, A, k: .5 * AIR * .45 * A / m, b: has ? 1 : 0, f: 0, v: 0, pk, df, tnt: load.tnt || 0, inc: load.inc || 0, emp: load.emp || 0, load: has, kid: null, small: true }; }
@@ -929,9 +959,9 @@ class World {
       if (g.f === 4 && !s.wet && s.t > .15) { const D = [tgt[0] - p[0], tgt[1] - p[1], tgt[2] - p[2]], L = Math.hypot(...D), to = hit ? hit.t : 1; for (const S of this.ships) { if (S.gone || S === s.by || S.team === s.by.team) continue; const o = S.pos, u = clamp(((o[0] - p[0]) * D[0] + (o[1] - p[1]) * D[1] + (o[2] - p[2]) * D[2]) / (L * L || 1), 0, 1); if (Math.hypot(p[0] + D[0] * u - o[0], p[1] + D[1] * u - o[1], p[2] + D[2] * u - o[2]) > S.radius + g.v) continue;
           const n = Math.ceil(L * to / 1.2); for (let i = 0; i <= n; i++) { const f = to * i / (n || 1), q = [p[0] + D[0] * f, p[1] + D[1] * f, p[2] + D[2] * f]; if (S.nearAt(q) <= g.v) { s.p = q; return this.air(s); } } } }
       const seg = Math.hypot(tgt[0] - p[0], tgt[1] - p[1], tgt[2] - p[2]) * (hit ? hit.t : 1);
-      if (s.fuse >= 0) { if (seg >= s.fuse) { const f = s.fuse / Math.max(1e-6, Math.hypot(v[0], v[1], v[2])); this.burst([p[0] + v[0] * f, p[1] + v[1] * f, p[2] + v[2] * f], s); return false; } s.fuse -= seg; }
+      if (s.fuse >= 0) { if (seg >= s.fuse) { const f = s.fuse / Math.max(1e-6, Math.hypot(v[0], v[1], v[2])); const at = [p[0] + v[0] * f, p[1] + v[1] * f, p[2] + v[2] * f]; this.burst(at, s); return s.q ? this.spill(s, at) : false; } s.fuse -= seg; }
       if (hit) { left *= 1 - hit.t * end; if (hit.t * end >= 1) left = 0; s.p = hit.p; if (!this.impact(s, hit)) return false; continue; }
-      s.p = tgt; if (end < 1) { s.wet = true; this.events.push({ k: 'splash', p: tgt.slice(), cal: g.cal }); if (this.missiles.length && !s.pd) for (const m of this.missiles) if (m.g.k && m.wet && m.by.team !== s.by.team && m.p[1] > -5 && Math.hypot(m.p[0] - tgt[0], m.p[2] - tgt[2]) < 2 + g.cal / 60) { this.shootDown(m, 7 * Math.pow(g.cal / 20, 1.2) + (g.tnt || 0) * 60, s.by); break; } if (g.f === 0 && g.load && (g.b === 1 || g.b === 3)) { this.burst(tgt, s, .7, { water: true }); return false; } const l = Math.hypot(...v); if (-v[1] / l < .1 && Math.random() < .35 && !s.skipd) { s.skipd = true; s.wet = false; v[1] = Math.abs(v[1]) * .5 + 3; v[0] *= .55; v[2] *= .55; s.p[1] += .3; return true; } left *= 1 - end; continue; } left = 0;
+      s.p = tgt; if (end < 1) { s.wet = true; this.events.push({ k: 'splash', p: tgt.slice(), cal: g.cal }); if (this.missiles.length && !s.pd) for (const m of this.missiles) if (m.g.k && m.wet && m.by.team !== s.by.team && m.p[1] > -5 && Math.hypot(m.p[0] - tgt[0], m.p[2] - tgt[2]) < 2 + g.cal / 60) { this.shootDown(m, 7 * Math.pow(g.cal / 20, 1.2) + (g.tnt || 0) * 60, s.by); break; } if (g.f === 0 && g.load && (g.b === 1 || g.b === 3 || g.st && !g.st[0].ke)) { this.burst(tgt, s, .7, { water: true }); return false; } const l = Math.hypot(...v); if (-v[1] / l < .1 && Math.random() < .35 && !s.skipd) { s.skipd = true; s.wet = false; v[1] = Math.abs(v[1]) * .5 + 3; v[0] *= .55; v[2] *= .55; s.p[1] += .3; return true; } left *= 1 - end; continue; } left = 0;
     }
     return s.p[1] > -40;
   }
@@ -940,23 +970,47 @@ class World {
     if (t.thin && Math.random() < .6) { s.passed.add(h.i); return true; }
     const cos = Math.max(.05, Math.abs((v[0] * h.n[0] + v[1] * h.n[1] + v[2] * h.n[2]) / sp)), D = Math.pow(g.cal / 100, 1.8) * g.df, ev = r => { const C = this.rec; if (C && C.ship === S && s.path && (!C.r || r === 'pen')) C.r = r; this.events.push({ k: 'hit', p: h.p.slice(), n: h.n, r, cal: g.cal, ship: S, by: s.by, t: b.t }); }, off = q => [h.p[0] + h.n[0] * q, h.p[1] + h.n[1] * q, h.p[2] + h.n[2] * q];
     { const root = s.root || s; if (!root.hitOnce) { root.hitOnce = true; s.by.hits = (s.by.hits || 0) + 1; } }
+    if (g.st) return this.stack(s, h);
     if (g.b === 2) { ev('heat'); this.jet(s, h, cos, g.jet, 90); if (g.tandem) { s.passed = new Set(); const l = sp || 1, q = S.raycast(off(.3), h.p.map((c, i) => c + v[i] / l * 16), s.passed); if (q) this.jet(s, { ...q, ship: S }, cos, g.jet * .75, 45); } this.burst(h.p, s, .6); return false; }
     if (g.b === 3) { ev('hesh'); this.spall(s, h, D); this.burst(off(.2), s, .6); return false; }
     if (g.b === 6) { ev('he'); s.v = h.n.map(c => c * 18); s.p = off(.6); this.open(s, 22, true); return false; }
     if (g.b === 5) { ev('stop'); S.hurt(h.i, 40 * D, s.by); return false; }
     if (g.load && (g.f === 0 || g.b === 1 && g.f > 2)) { ev('he'); S.hurt(h.i, (g.b === 1 ? 25 : 60) * D, s.by); this.burst(off(.2), s); return false; }
-    const pen = penOf(g, sp), eff = t.armor / Math.max(.2, Math.cos(Math.acos(cos) * (g.cap ? .8 : .92))); // capped shells turn slightly into the plate
+    const pen = penOf(g, sp), eff = t.armor * (g.ke && s.hole && s.hole.has(h.i) ? .35 : 1) / Math.max(.2, Math.cos(Math.acos(cos) * (g.cap ? .8 : .92))); // capped shells turn slightly into the plate
     if (cos < (g.cap ? .26 : g.b === 4 ? .3 : .42) && pen < eff * 1.6 && g.cal < t.armor * 3) { const k = 2 * (v[0] * h.n[0] + v[1] * h.n[1] + v[2] * h.n[2]); for (let i = 0; i < 3; i++) { v[i] = (v[i] - k * h.n[i]) * .55 + gauss() * sp * .02; s.p[i] += h.n[i] * .05; } s.bounced = true; S.hurt(h.i, 10 * D, s.by); ev('ricochet'); return true; }
     const J = f => S.impulse(h.p, v.map(c => c * g.m * f));
-    if (pen <= eff) { J(1); S.hurt(h.i, 100 * D * .3 * clamp(pen / eff, .2, 1), s.by); ev('stop'); if (g.load) this.burst(off(.3), s); return false; }
+    if (pen <= eff) { J(1); S.hurt(h.i, 100 * D * .3 * clamp(pen / eff, .2, 1), s.by); ev('stop'); if (g.load) this.burst(off(.3), s); return s.q && s.q.length ? this.stack(s, h) : false; }
     const keep = Math.sqrt(1 - (eff / pen) * (eff / pen)); J(1 - keep); for (let i = 0; i < 3; i++) v[i] *= keep; S.hurt(h.i, 100 * D, s.by); s.passed.add(h.i); if (g.rail && g.b === 0 && !b.alive) for (const d of N6) { /* a slug this fast tears a wide hole */ const j = at(S.grid, b.x + d[0], b.y + d[1], b.z + d[2]); if (j >= 0 && S.b[j].grp === b.grp) S.hurt(j, 70 * D * sp / 2000, s.by); } ev('pen'); s.pl = (s.pl || 0) + 1;
-    if (g.load && s.fuse < 0) { if (g.f === 2) { if (s.pl >= g.v) s.fuse = .6; } else s.fuse = g.f === 1 && g.v ? g.v : 2.5 + g.cal * .006; } return sp * keep > 60 || g.load;
+    const more = g.load || s.q && s.q.length > 0; if (more && s.fuse < 0) { if (g.f === 2) { if (s.pl >= g.v) s.fuse = .6; } else s.fuse = s.q ? this.arm(s) : g.f === 1 && g.v ? g.v : 2.5 + g.cal * .006; } return sp * keep > 60 || more;
+  }
+  /* A stacked round at a plate: the stages go one after the other. A charge goes off here; a point or dart becomes the shell and flies on, with the rest behind it */
+  point(s, a) { s.g = a; s.fuse = -1; s.pl = 0; s.bare = { ...a, load: false, tnt: 0, inc: 0, emp: 0 }; } // bare = the same point once its own filling is spent
+  arm(s) { const n = s.g.load ? s.g : s.q[0]; return n ? n.d || 2.5 + s.g.cal * .006 : -1; } // metres until the next thing goes off
+  stack(s, h) {
+    const S = h.ship, whole = s.whole || (s.whole = s.g); if (!s.q) s.q = whole.st.slice();
+    while (s.q.length) {
+      if (!S.b[h.i].alive) { /* the stage before blew this block away: is there another one right behind it? */ const l = Math.hypot(...s.v) || 1, q = S.raycast(h.p, h.p.map((c, i) => c + s.v[i] / l * 1.6), s.passed); if (!q) { /* no: fly on through the hole. A point or dart is armed by it, a charge waits for the next plate */ if (s.q[0].ke) { this.point(s, s.q.shift()); s.pl = 1; s.fuse = this.arm(s); } else { s.g = whole; s.fuse = -1; } return true; } h = { ...q, ship: S }; s.p = h.p.slice(); }
+      const a = s.q.shift(); if (a.ke) { this.point(s, a); return this.impact(s, h); } s.g = a; const was = new Set(s.passed);
+      const p = s.p, v = s.v; if (a.b === 5) { s.p = h.p.map((c, i) => c + h.n[i] * .4); this.open(s, .2); } else this.impact(s, h); if (a.b === 2) { /* what the jet went through is easier for what follows */ s.hole = s.passed; s.passed = was; } s.p = p; s.v = v;
+    }
+    return false;
+  }
+  /* what is left of a stacked round goes off at p, inside a ship or in the air. A point or dart among them flies on */
+  spill(s, p) {
+    if (!s.q) { s.whole = s.g; s.q = s.g.st.slice(); }
+    for (let n = 0; s.q.length; n++) {
+      if (s.bare && s.q[0].d && (n || s.g.load)) { s.g = s.bare; s.fuse = s.q[0].d; s.p = p.slice(); return true; } // it waits: the point carries the rest on
+      const a = s.q.shift(), v = s.v, l = Math.hypot(...v) || 1, S = s.in; s.p = p.slice(); if (a.ke) { this.point(s, a); s.set = 0; return true; } s.g = a;
+      if (a.b === 2 && S && !S.gone) { const q = S.raycast(p, p.map((c, i) => c + v[i] / l * 16), s.passed); if (q) { const was = new Set(s.passed); this.jet(s, { ...q, ship: S }, 1, a.jet, 45); s.hole = s.passed; s.passed = was; } }
+      if (a.b > 4) { if (a.b === 6) s.v = v.map(c => c * .1); this.open(s, a.b === 5 ? .12 : 14, a.b === 6); s.v = v; } else this.burst(p, s, a.b === 1 ? 1 : .6);
+    }
+    return false;
   }
   /* Everything a filling can do. size = share of it that works */
   burst(p, s, size = 1, o) {
     const g = s.g; if (g.tnt) this.explode(p, g.tnt * size, s.by, s, o); else if (g.b !== 2 && g.load && !g.small) this.events.push({ k: 'pop', p: p.slice(), cal: g.cal }); if (g.inc && !(o && o.water)) this.ignite(p, g.inc * size, s.by, g.tnt ? 1.75 * Math.cbrt(g.tnt * size) : 0); if (g.emp) this.pulse(p, g.emp * size, s.by); if (g.frag) this.scatter(p, s, g.frag);
   }
-  air(s) { if (s.g.b > 4) this.open(s, s.g.b === 5 ? .035 : 14, s.g.b === 6); else this.burst(s.p, s); return false; } // a timer or proximity fuze went off
+  air(s) { if (s.g.st) return this.spill(s, s.p); if (s.q) { this.burst(s.p, s); return this.spill(s, s.p); } if (s.g.b > 4) this.open(s, s.g.b === 5 ? .035 : 14, s.g.b === 6); else this.burst(s.p, s); return false; } // a timer or proximity fuze went off
   open(s, wide, slow) { // let the pellets or bomblets out. wide = angle for pellets, metres a second for bomblets
     const g = s.g, n = Math.min(g.kids, Math.max(3, 1400 - this.shells.length)), sp = Math.hypot(...s.v), out = this.late || this.shells; if (s.t) this.events.push({ k: 'pop', p: s.p.slice(), cal: g.cal });
     for (let i = 0; i < n; i++) { const w = slow ? wide : wide * sp; out.push({ p: s.p.slice(), v: s.v.map(c => c * (slow ? .75 : 1) + gauss() * w), g: g.kid, by: s.by, t: s.t, passed: null, fuse: -1, root: s.root || s, id: nextId++ }); }
@@ -985,11 +1039,11 @@ class World {
 
 /* ---------- shell analysis for the workshop ---------- */
 function flight(g, R) { // speed, time and angle when the shell gets to R metres
-  const e = elevFor(g, R); if (!e) return null; const DT = 1 / 60; let x = 0, vx = g.v0 * Math.cos(e.e), vy = g.v0 * Math.sin(e.e), t = 0; while (x < R && t < 90) { const v = Math.hypot(vx, vy), a = g.k * v - (g.ra && t < 2 ? g.ra / v : 0); vx -= vx * a * DT; vy -= vy * a * DT + GRAV * DT; x += vx * DT; t += DT; } const v = Math.hypot(vx, vy); return { v, t, fall: Math.atan2(-vy, vx) * 57.3, pen: g.jet || g.spall || penOf(g, v) };
+  const e = elevFor(g, R); if (!e) return null; const DT = 1 / 60; let x = 0, vx = g.v0 * Math.cos(e.e), vy = g.v0 * Math.sin(e.e), t = 0; while (x < R && t < 90) { const v = Math.hypot(vx, vy), a = g.k * v - (g.ra && t < 2 ? g.ra / v : 0); vx -= vx * a * DT; vy -= vy * a * DT + GRAV * DT; x += vx * DT; t += DT; } const v = Math.hypot(vx, vy); return { v, t, fall: Math.atan2(-vy, vx) * 57.3, pen: penAt(g, v) };
 }
 function analyse(p) { // a gun's figures -> what its shell does
-  const g = gunStats(p), rows = [100, 500, 1000, 2000, 3000, 5000].map(R => ({ R, ...(flight(g, R) || { none: true }) })), thru = a => { if (g.jet || g.spall) return g.pen > a ? 1e9 : 0; if (penOf(g, g.v0) <= a) return 0; let r = 0; for (let R = 200; R <= 9000; R += 200) { const f = flight(g, R); if (!f || f.pen <= a) break; r = R; } return r; };
-  return { g, rows, thru: g.b < 5 && g.b !== 1 ? [['Hull steel', 100], ['Heavy armour', 300]].map(([n, a]) => [n, a, thru(a)]) : [], blast: g.tnt ? 1.75 * Math.cbrt(g.tnt * (g.b === 2 || g.b === 3 ? .6 : 1)) : 0, fire: g.inc ? fireSize(g.inc) : null, pulse: g.emp ? pulseSize(g.emp) : null, energy: .5 * g.m * g.v0 * g.v0 / 1e6 };
+  const g = gunStats(p), rows = [100, 500, 1000, 2000, 3000, 5000].map(R => ({ R, ...(flight(g, R) || { none: true }) })), thru = a => { if (g.jet || g.spall || g.st && g.st.some(q => (q.jet || q.spall) > a)) return g.pen > a ? 1e9 : 0; if (penAt(g, g.v0) <= a) return 0; let r = 0; for (let R = 200; R <= 9000; R += 200) { const f = flight(g, R); if (!f || f.pen <= a) break; r = R; } return r; };
+  return { g, rows, thru: g.b < 5 && g.b !== 1 || g.st && g.pen > 0 ? [['Hull steel', 100], ['Heavy armour', 300]].map(([n, a]) => [n, a, thru(a)]) : [], blast: g.tnt ? 1.75 * Math.cbrt(g.tnt * (g.b === 2 || g.b === 3 ? .6 : 1)) : 0, fire: g.inc ? fireSize(g.inc) : null, pulse: g.emp ? pulseSize(g.emp) : null, energy: .5 * g.m * g.v0 * g.v0 / 1e6 };
 }
 const TARGETS = { hull: 'Steel hull', belt: 'Heavy armour belt', gap: 'Two plates with a gap', house: 'Deckhouse and sensors' };
 function testShot(p, kind, range, tilt = 0) { // really fire one shell at a piece of ship and see what is left of it
@@ -1005,8 +1059,8 @@ function testShot(p, kind, range, tilt = 0) { // really fire one shell at a piec
 
 /* ---------- saving and sharing designs ---------- */
 const enc = new TextEncoder(), dec = new TextDecoder();
-function putShell(a, sh, hi) { const c = typeof sh === 'object' && sh ? shellSpec(sh) : null; a.push((c ? 15 : sh || 0) | hi << 4); if (c) { const nm = enc.encode(c.name), v = Math.round(c.v * 10); a.push(c.b | c.f << 4, v & 255, v >> 8, Math.round(c.fill * 2), Math.round(c.he) | Math.round(c.inc) << 4, Math.round(c.emp), Math.round(c.len), c.x, c.n, nm.length, ...nm); } }
-function getShell(u, i) { const q = u[i++] || 0; if ((q & 15) !== 15) return { sh: clamp(q & 15, 0, 3), i }; const n = u[i + 9] || 0; return { sh: shellSpec({ b: u[i] & 15, f: u[i] >> 4, v: (u[i + 1] + u[i + 2] * 256) / 10, fill: u[i + 3] / 2, he: u[i + 4] & 15, inc: u[i + 4] >> 4, emp: u[i + 5], len: u[i + 6], x: u[i + 7], n: u[i + 8], name: dec.decode(u.subarray(i + 10, i + 10 + n)) }), i: i + 10 + n }; }
+function putShell(a, sh, hi) { const c = typeof sh === 'object' && sh ? shellSpec(sh) : null; a.push((c ? 15 : sh || 0) | hi << 4); if (c) { const nm = enc.encode(c.name), v = Math.round(c.v * 10); a.push(c.b | c.f << 4, v & 255, v >> 8, Math.round(c.fill * 2), Math.round(c.he) | Math.round(c.inc) << 4, Math.round(c.emp), Math.round(c.len), c.x, c.n, nm.length, ...nm); if (c.st) a.push(c.st.length, ...c.st.flatMap(q => [q.k, q.l, q.d * 2])); } }
+function getShell(u, i) { const q = u[i++] || 0; if ((q & 15) !== 15) return { sh: clamp(q & 15, 0, 3), i }; const n = u[i + 9] || 0, e = i + 10 + n, sn = (u[i] & 15) === 7 ? Math.min(STMAX, u[e] || 0) : 0, st = sn ? Array.from({ length: sn }, (_, j) => ({ k: u[e + 1 + j * 3], l: u[e + 2 + j * 3], d: u[e + 3 + j * 3] / 2 })) : null; return { sh: shellSpec({ ...(st ? { st } : {}), b: u[i] & 15, f: u[i] >> 4, v: (u[i + 1] + u[i + 2] * 256) / 10, fill: u[i + 3] / 2, he: u[i + 4] & 15, inc: u[i + 4] >> 4, emp: u[i + 5], len: u[i + 6], x: u[i + 7], n: u[i + 8], name: dec.decode(u.subarray(i + 10, e)) }), i: (u[i] & 15) === 7 ? e + 1 + (u[e] || 0) * 3 : e }; }
 const misBytes = m => { const s = misSpec(m), nm = enc.encode(s.name); return [s.k | s.g << 1 | (s.len ? 8 : 0) | s.dep << 4, s.d / 10, ...MPARTS.map(p => s[p.k]), nm.length, ...nm, ...(s.len ? [s.len] : [])]; };
 function pack(d) { const nm = enc.encode((d.name || 'Ship').slice(0, 40)), a = [2, nm.length, ...nm]; if (d.fc && fcId(d.fc) !== fcId()) a.push(255, ...Object.values(fcOf(d.fc))); for (const b of d.blocks) { a.push(b.t, b.x + OX, b.y, b.z + OZ, (b.r || 0) | (b.c || 0) << 4); if (b.t === 62) a.push(...misBytes(b.ms)); if (b.t === 20) { const L = magOf(b), hi = b.nb > 1 && b.nb !== 6 ? b.nb : 0; a.push(Math.round(b.cal / 5), Math.round(b.ch * 100)); if (L.length < 2) putShell(a, L[0].sh, hi); else { a.push(14 | hi << 4, L.length); for (const q of L) { a.push(q.n); putShell(a, q.sh, 0); } } } if (b.num) a.push(253, b.num); if (b.td && tdOf(b.td).join() !== TD0.join()) a.push(252, ...tdOf(b.td).map((v, i) => v / (i < 2 ? 10 : 50))); } let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
 function unpack(s) {
@@ -1014,6 +1068,6 @@ function unpack(s) {
   while (i + 5 <= u.length) { const b = { t: u[i], x: u[i + 1] - OX, y: u[i + 2], z: u[i + 3] - OZ, r: u[i + 4] & 15, c: u[i + 4] >> 4 }; i += 5; if (b.t === 62) { const m = { k: u[i] & 1, g: u[i] >> 1 & 3, dep: u[i] >> 4, d: u[i + 1] * 10 }, own = u[i] & 8; MPARTS.forEach((p, j) => { m[p.k] = u[i + 2 + j]; }); i += 2 + MPARTS.length; const l = u[i] || 0; m.name = dec.decode(u.subarray(i + 1, i + 1 + l)); i += 1 + l; if (own) m.len = u[i++]; b.ms = misSpec(m); } if (b.t === 20) { b.cal = clamp((u[i] || 24) * 5, 10, 1000); b.ch = clamp((u[i + 1] || 100) / 100, .3, 1.5); const q = u[i + 2] || 0, nb = q >> 4; if (nb) b.nb = clamp(nb, 2, 8); i += 2; if ((q & 15) === 14) { const L = []; let n = u[i + 1] || 0; i += 2; if (n > MAGL) throw Error('This ship code is damaged'); while (n--) { const r = getShell(u, i + 1); L.push({ n: u[i], sh: r.sh }); i = r.i; } setMag(b, L); } else { const r = getShell(u, i); b.sh = r.sh; i = r.i; } } if (u[i] === 253 && (b.t === 20 || b.t === 62)) { b.num = clamp(u[i + 1] || 1, 1, 9); i += 2; } if (u[i] === 252 && (b.t === 20 || b.t === 62)) { b.td = tdOf([u[i + 1] * 10, u[i + 2] * 10, u[i + 3] * 50, u[i + 4] * 50]); i += 5; } if (!T[b.t] || !inGrid(b.x, b.y, b.z)) throw Error('This ship code is damaged'); if (b.r >= T[b.t].rots) b.r = 0; if (b.c >= PAINTS.length) b.c = 0; const k = cid(b.x, b.y, b.z); if (used.has(k)) continue; used.add(k); blocks.push(b); }
   if (!blocks.length) throw Error('This ship code is empty'); return fc ? { name: name || 'Ship', blocks, fc } : { name: name || 'Ship', blocks };
 }
-Object.assign(IW, { VERSION: '1.41', slug, radarK, defRange, defChance, workTime, tdOf, wanted, TD0, guard, gunNum, CAPJ, PULSEW, GUIDE, MPARTS, MRECIPES, misSpec, misSize, misParts, misStats, misTag, misId, findLaunchers, lasersOf, IDS: 100, BATT, GEN, SCREW, driveOf, findShafts, MB, nbOf, needBlocks, breechShare, plain, hasShop, custom, GRAV, qmat, FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, PORTS, openOf, fixedPipe, meet, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
+Object.assign(IW, { VERSION: '1.42', slug, radarK, defRange, defChance, workTime, tdOf, wanted, TD0, guard, gunNum, CAPJ, PULSEW, GUIDE, MPARTS, MRECIPES, misSpec, misSize, misParts, misStats, misTag, misId, findLaunchers, lasersOf, IDS: 100, BATT, GEN, SCREW, driveOf, findShafts, MB, nbOf, needBlocks, breechShare, plain, hasShop, custom, GRAV, qmat, FC, fcOf, fcId, MAGL, MAGN, magOf, setMag, magId, magTag, BODIES, RSTAGES: STAGES, STNOSE, STLEN, STMAX, stackName, penAt, FUZES, EXTRAS, RECIPES, TARGETS, shellSpec, shellTag, shellId, shellDesc, shellAuto, analyse, testShot, flight, burnOf, ELEC, penFor: penOf, turnRate, linksOf, findFlues, FLUE, HOT, PORTS, openOf, fixedPipe, meet, findEngines, STORE, TANK, valueOf, findAir, findTurrets, SENS, detectOf, typeRange, T, SHELLS, PAINTS, DIRS, WEDGES, WAVES, RING, GX, GY, GZ, OX, OZ, RHO, inGrid, cid, wedgeRot, gunStats, elevFor, rangeTable, report, looseBlocks, World, Ship, pack, unpack, clamp, wrap, makeGrid, blockMass });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
