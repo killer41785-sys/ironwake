@@ -1,5 +1,5 @@
 {
- "version": "1.47",
+ "version": "1.48",
  "app": 1,
  "files": {
   "index.html": [
@@ -55,16 +55,16 @@
    "28ee386cfdc9837d1862fc11c1d61e759b9b429343e241bcf7c9388a7188665b"
   ],
   "js/sim.js": [
-   194877,
-   "d3931ac8af456aa467f32669f5575b88a282c3881371f35f2d33c244fee2ab91"
+   195602,
+   "c3bdb5c6730cc95eab8b068833d9b4504cecf53d1092ddeea48ce50131bb6b71"
   ],
   "js/survival.js": [
    43944,
    "c7475b7ff0798db99a695e61239ef1f9f0258d15e13a09a914976d4d6cb5d229"
   ],
   "js/warnings.js": [
-   8283,
-   "66dd4f682e6ccf7cf385ae204c90193fcde6879f8def16670db7b817ea436149"
+   8331,
+   "f02cb828d2592144bffd32e51a785763e127e4f28e44101d17683c03bce3bad7"
   ],
   "js/workshop.js": [
    27465,
