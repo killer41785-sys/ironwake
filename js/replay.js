@@ -17,12 +17,15 @@ IW.killHtml = h => { const t = IW.killTale(h); return t ? `<p class="killer"><b>
 const quat = q => new Q4(q[0], q[1], q[2], q[3]);
 class Replay {
   constructor(stage, hc, snd) {
-    this.st = stage; this.hc = hc; this.snd = snd; this.on = false; const e = this.el = document.createElement('div'); e.id = 'replay'; e.hidden = true; e.innerHTML = '<b>Slow motion</b><button type="button">Skip, Esc</button><div role="status"><strong></strong><span></span></div>'; document.getElementById('hud').append(e); e.querySelector('button').onclick = () => this.stop();
+    this.st = stage; this.hc = hc; this.snd = snd; this.on = false; const e = this.el = document.createElement('div'); e.id = 'replay'; e.hidden = true; e.innerHTML = '<b>Slow motion</b><p><button type="button" class="slow"></button><button type="button">Skip, Esc</button></p><div role="status"><strong></strong><span></span></div>'; document.getElementById('hud').append(e); e.querySelector('button:not(.slow)').onclick = () => this.stop(); e.querySelector('.slow').onclick = () => { this.pref(!this.slow()); if (this.slow()) { const { F, h, done } = this; this.stop(true); this.start(F, h, done); } else if (this.ph !== 'look') { this.shot = false; this.go('look'); } this.name(); };
   }
+  slow() { try { return localStorage.getItem('ironwake.slow') !== '0'; } catch (e) { return this.want !== false; } } // the flight of the shell plays for everyone, also when Windows has its animations off: it is what the replay is for. Who doesn't want it turns it off in the replay itself
+  pref(on) { this.want = on; try { localStorage.setItem('ironwake.slow', on ? '1' : '0'); } catch (e) {} }
+  name() { this.el.querySelector('.slow').textContent = this.slow() ? 'Turn slow motion off' : 'Turn slow motion on'; }
   can(h) { return !!(h && h.kind && (h.P.length || h.B.length)); }
   start(F, h, done) { // F = the battle
     if (!this.can(h)) return false; const me = F.me; Object.assign(this, { on: true, F, h, done, me, t: 0, ph: '', shells: [], miss: [], back: [], focus: me, time: h.at }); this.el.hidden = false; document.getElementById('hud').classList.add('rep'); this.st.puffs.clear(); this.st.foam.clear(); this.st.chunks.clear(); this.st.shake = 0; if (this.st.under) this.st.deep(false); const tale = this.tale = IW.killTale(h);
-    this.by = F.W.ships.find(s => s.id === h.by && s !== me && s.view && !s.gone) || null; const still = matchMedia('(prefers-reduced-motion:reduce)').matches; this.Q = quat(h.q); this.O = new V3(...h.o);
+    this.by = F.W.ships.find(s => s.id === h.by && s !== me && s.view && !s.gone) || null; const still = !this.slow(); this.name(); this.Q = quat(h.q); this.O = new V3(...h.o);
     if (h.v && h.P.length && !still) { const p = h.P[0], a = this.world(p[0]), b = this.hit = this.world(p[1] || p[0]); this.dir = b.clone().sub(a).normalize(); if (!isFinite(this.dir.x) || this.dir.lengthSq() < .5) this.dir.set(...h.v).normalize(); this.sp = Math.max(8, Math.hypot(...h.v));
       this.len = Math.min(clamp(this.sp * .4, 45, 170), Math.max(30, h.dist * .75)); /* the ship as it was then: what broke since is put back for a moment */ me.b.forEach((b, i) => { if (!b.alive && b.gt >= h.at - EPS) { me.view.place(i); this.back.push(i); } }); this.go(this.by && h.from && h.dist > 60 ? 'fire' : 'fly'); }
     else this.go('look'); this.say(tale[1] || tale[0], ''); return true;
