@@ -36,6 +36,7 @@ const LIST = [
   [/^Nothing charges the batteries/, (r, B, pick) => pick(b => b.t === id('batt'))],
   [/^Every propeller only turns|^No engine to turn/, (r, B, pick) => pick(b => b.t === PROP || b.t === SCREW)],
   [/^The engine has no cylinder/, (r, B) => r.power.list.filter(e => !e.cyl).flatMap(e => kind(B, e.parts, CRANK))],
+  [/^An engine has more than 3 turbochargers/, (r, B) => r.power.list.filter(e => e.most).flatMap(e => e.parts.filter(i => B[i].t === (e.turbo > e.cyl * 3 ? TURBO : id('inj'))))],
   [/^An engine needs more fuel injectors/, (r, B) => r.power.list.filter(e => e.short).flatMap(e => far(B, kind(B, e.parts, CYL).filter(hub(r, B)), kind(B, e.parts, id('inj')), e.short))],
   [/^An engine overheats/, (r, B) => r.power.list.filter(e => e.cool < .98).flatMap(e => { const C = kind(B, e.parts, CYL).filter(hub(r, B)), R = kind(B, e.parts, id('rad')); /* the cylinders that stay hot, and radiators with no free side */ return [...far(B, C, R, C.length * (1 - e.cool)), ...R.filter(i => !DIRS.some(d => at(r.grid, B[i].x + d[0], B[i].y + d[1], B[i].z + d[2]) < 0))]; })],
   [/^A cylinder does not touch/, (r, B, pick) => { const g = r.grid, L = new Set(r.power.list.filter(e => e.idle).flatMap(e => e.parts)); return pick((b, i) => b.t === CYL && L.has(i) && !DIRS.some(d => { const j = at(g, b.x + d[0], b.y + d[1], b.z + d[2]); return j >= 0 && B[j].t === id('crank') && B[j].grp === b.grp; })); }],
