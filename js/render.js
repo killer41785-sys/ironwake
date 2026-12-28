@@ -94,6 +94,10 @@ const SHAPES = {
   sonar: [[box(1, .6, 1, 0, .2), '#5d666a'], [new THREE.SphereGeometry(.48, 16, 12).translate(0, -.1, 0), '#2e4a57'], [cylY(.5, .06, 0, -.1, 0, .5, 16), Y]],
   gcomp: [[box(.92, .92, .92), '#3c4a45'], [box(.94, .3, .6, 0, .18), '#12211c'], ...[-.18, 0, .18].map(z => [box(.97, .05, .1, 0, .2, z), '#5fd08a']), [box(.6, .94, .1, 0, 0, .3), S], [cylY(.06, .96, .3, 0, -.3), Y]],
   central: [[box(.98, .98, .98), '#39424a'], ...[-.3, -.1, .1, .3].flatMap(y => [[box(1.01, .1, .7, 0, y), '#141b20'], [box(.7, .1, 1.01, 0, y), '#141b20']]), ...[-.25, 0, .25].flatMap(z => [[box(1.03, .04, .08, 0, .1, z), '#5fd0e0'], [box(.08, .04, 1.03, z, -.1), '#5fd0e0'], [box(1.03, .04, .08, 0, -.3, z), Y]]), [box(.8, .06, .8, 0, .5), S]],
+  radio: [[box(.94, .8, .8, 0, -.1), '#46534f'], [box(.8, .34, .04, 0, .02, .41), '#12211c'], [box(.5, .05, .05, -.1, .08, .42), '#ffb02e'], [box(.3, .05, .05, -.2, -.02, .42), '#7ee08a'], ...[-.28, -.1, .08, .26].map(x => [cylZ(.055, .06, x, -.32, .42, 10), L]), [box(.98, .06, .84, 0, .32), K], [cylY(.03, .62, -.34, .62, -.25, .015, 8), L], [cylY(.03, .46, .34, .55, -.25, .015, 8), L], [cylY(.16, .04, .05, .37, .1, .16, 14), R]],
+  mkammo: [[box(.98, .5, .98, 0, -.25), '#5f6242'], [box(1, .06, 1, 0, .02), K], [new THREE.CylinderGeometry(.42, .2, .34, 4).rotateY(Math.PI / 4).translate(-.2, .24, 0), S], ...[-.2, 0, .2].map(z => [cylY(.08, .3, .3, .19, z, .08, 10), '#c79a2b']), ...[-.2, 0, .2].map(z => [cylY(.08, .14, .3, .41, z, .01, 10), '#b98a3e']), [box(1.01, .1, .7, 0, -.25), Y]],
+  mkfuel: [[box(.98, .5, .98, 0, -.25), '#5b6a70'], [box(1, .06, 1, 0, .02), K], [new THREE.CylinderGeometry(.42, .2, .34, 4).rotateY(Math.PI / 4).translate(-.2, .24, 0), S], [cylZ(.2, .7, .26, .25, 0, 16), '#8a8f8a'], [cylZ(.21, .08, .26, .25, 0, 16), R], [cylY(.05, .3, .26, .05, .3), K], [box(1.01, .1, .7, 0, -.25), R]],
+  weld: [[box(.98, .96, .98, 0, -.02), '#c98a2a'], [box(1.02, .08, 1.02, 0, .46), K], [box(1.02, .08, 1.02, 0, -.46), K], ...[1, -1].flatMap(s => [[box(.44, .74, .04, 0, -.08, .49 * s), '#3c474b'], [box(.2, .16, .05, 0, .12, .5 * s), '#8fd4e8'], [box(.05, .1, .06, .15, -.12, .51 * s), L]]), ...[1, -1].map(s => [cylX(.13, .06, .49 * s, .05, .15, 16), K]), ...[1, -1].map(s => [cylX(.08, .08, .49 * s, .05, .15, 12), '#fff2b0']), [cylY(.1, .5, -.3, .5, -.3, .1, 12), '#2f7a4a'], [cylY(.04, .1, -.3, .79, -.3), L]],
   nav: [[box(.92, .7, .92, 0, -.13), '#3c4a45'], [box(.94, .3, .6, 0, 0), '#12211c'], [box(.97, .06, .4, 0, .02), '#ffb02e'], [cylY(.4, .06, 0, .26, 0, .4, 20), '#12211c'], [cylY(.05, .3, 0, .35), S], ...[0, 1, 2, 3].map(i => [box(.86, .06, .07, 0, .46).rotateY(i * Math.PI / 4), '#a5763a']), [cylY(.33, .05, 0, .45, 0, .33, 18), '#7a5228'], [cylY(.1, .1, 0, .47), Y]],
   bank: [[box(.96, .96, .96), '#4a545b'], ...[-.3, 0, .3].flatMap(z => [[box(.99, .8, .18, 0, 0, z), '#1d262b'], [box(1.01, .05, .1, 0, .25, z), '#5fd0e0']])],
   mast: [[cylY(.07, 1), '#4c5457'], [cylX(.035, .9, 0, .25), '#4c5457']]
@@ -183,6 +187,14 @@ class ShipView {
     if (s.pos && (this.t -= dt) < 0) { this.t = .35; this.b.forEach((b, i) => { if (b.alive && b.hp < this.hp[i] - 1) { this.hp[i] = b.hp; this.tint(i, .35 + .6 * b.hp / T[b.t].hp); } }); } }
   drop() { this.root.parent && this.root.parent.remove(this.root); this.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); }); }
 }
+
+/* ---------- a welder: 1.75 m tall, standing on y 0, looking along +z ---------- */
+let _wg = null; function welder() {
+  if (!_wg) { const O = '#d9772b', D = '#33414a', G = '#22282b'; _wg = { body: merge([[box(.44, .6, .27, 0, 1.12), O], [box(.45, .07, .28, 0, 1.0), '#e8e2b0'], [box(.4, .5, .05, 0, 1.0, .15), '#7a4f2e'], [box(.12, .52, .14, -.29, 1.14, .02), O], [box(.12, .13, .14, -.29, .84, .03), G], [cylY(.09, .1, 0, 1.44), '#c89b7b'], [new THREE.SphereGeometry(.155, 14, 10).translate(0, 1.6, 0), '#e0b21f'], [box(.25, .27, .1, 0, 1.55, .12), G], [box(.18, .08, .02, 0, 1.6, .175), '#5fc7a0'], [cylY(.09, .46, 0, 1.15, -.2, .09, 12), '#2f7a4a']]),
+    leg: merge([[box(.17, .44, .2, 0, -.2), D]]), shin: merge([[box(.155, .4, .18, 0, -.18), D], [box(.18, .12, .3, 0, -.38, .05), G]]), arm: merge([[box(.12, .32, .14, 0, -.13), O], [box(.12, .12, .36, 0, -.27, .15), O], [box(.13, .12, .12, 0, -.27, .37), G], [cylZ(.025, .34, 0, -.25, .55, 8), L], [cylZ(.035, .08, 0, -.25, .7, 8), Y]]) }; }
+  const o = new THREE.Group(), add = (g, x, y) => { const m = new THREE.Mesh(g, partMat); m.castShadow = true; m.position.set(x, y, 0); o.add(m); return m; }; add(_wg.body, 0, 0); o.legs = [-.11, .11].map(x => { const l = add(_wg.leg, x, .84), k = add(_wg.shin, 0, -.4); l.add(k); l.knee = k; return l; }); o.arm = add(_wg.arm, .29, 1.36); o.tip = new THREE.Object3D(); o.tip.position.set(0, -.25, .76); o.arm.add(o.tip); return o;
+}
+const partMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, metalness: .05 });
 
 /* ---------- smoke, fire, spray ---------- */
 class Puffs {
@@ -291,5 +303,5 @@ class Sound {
   bang(dist, size, freq, len, thump = 1) { const X = this.x; if (!X || !this.on || this.n > 22) return; const a = Math.min(1, size * 26 / (dist + 26)); if (a < .012) return; this.n++; setTimeout(() => this.n--, len * 700); const t = X.currentTime + Math.min(6, dist / 340), s = X.createBufferSource(); s.buffer = this.noise; const f = X.createBiquadFilter(); f.type = 'lowpass'; const q = freq / (1 + dist / 500); f.frequency.setValueAtTime(q * 6, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, q * .5), t + len); const g = X.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .004); g.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 1.5, len + .05); if (thump && a > .06) { const o = X.createOscillator(), h = X.createGain(); o.frequency.setValueAtTime(110 * thump, t); o.frequency.exponentialRampToValueAtTime(28, t + len * .5); h.gain.setValueAtTime(a * .8, t); h.gain.exponentialRampToValueAtTime(.001, t + len * .55); o.connect(h); h.connect(this.out); o.start(t); o.stop(t + len * .6); } }
   engine(v) { if (this.x) this.eg.gain.setTargetAtTime(v, this.x.currentTime, .3); }
 }
-Object.assign(IW, { matOf, merge, Stage, ShipView, Sound, GEO, MAT, rotOf, pipeGeo, portGeo, V3 });
+Object.assign(IW, { welder, matOf, merge, Stage, ShipView, Sound, GEO, MAT, rotOf, pipeGeo, portGeo, V3 });
 }

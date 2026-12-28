@@ -47,7 +47,7 @@ class Room {
     else if (m.op === 'tune' && typeof m.d === 'string' && m.d.length < 60000) { let L; try { L = IW.unpack(m.d).blocks; } catch (e) { r = { no: 'That did not arrive in one piece.' }; } if (L) r = V.tune(L, s); }
     else if (m.op === 'swap') { const q = readShip(m.d); r = q.no ? q : V.swap(q.d, s); if (!r.no) this.note(s, true); }
     else if (m.op === 'scrap') r = V.scrap(set, s); else if (m.op === 'patch') r = V.patch(set, s); else if (m.op === 'mend') r = V.mendAll(s); else if (m.op === 'ammo' || m.op === 'fuel') r = V.make(m.op, 1, s);
-    else if (m.op === 'chart') r = V.useChart(); else if (m.op === 'dye') { const c = fin(m.c, 0, IW.PAINTS.length - 1) | 0, L = [...set].filter(i => s.b[i].alive); for (const i of L) s.b[i].c = c; this.ev.push({ k: 'dye', ship$: s.id, L, c }); return; }
+    else if (m.op === 'call') r = V.call(s); else if (m.op === 'chart') r = V.useChart(); else if (m.op === 'dye') { const c = fin(m.c, 0, IW.PAINTS.length - 1) | 0, L = [...set].filter(i => s.b[i].alive); for (const i of L) s.b[i].c = c; this.ev.push({ k: 'dye', ship$: s.id, L, c }); return; }
     if (r) { this.to(p, { t: 'sv', op: m.op, r }); this.told = 0; }
   }
   /* ---------- a game ---------- */
@@ -59,14 +59,14 @@ class Room {
     if (S.mode === 'battle') { let x = 0, side = 1; foes.forEach((n, i) => { const d = IW.stock(n), w = 34 + d.blocks.length * .009; if (i) { x += w; side = -side; } this.W.add(d, { team: 1, x: side * x + (Math.random() - .5) * S.range * .3, z: S.range + Math.abs(x) * .3, heading: Math.PI * .8 }); }); }
     for (const s of this.W.ships) this.note(s); for (const p of L) this.full(p); this.lobby(); return '';
   }
-  clean() { this.ev = []; this.seen = new Map(); this.fly = new Map(); this.wait = 0; this.tk = 0; this.told = 0; this.acc = 0; this.kept = []; this.paid = new Set(); for (const [id, p] of this.P) { p.ship = null; p.inp = null; p.paid = false; if (!p.on) this.P.delete(id); } }
+  clean() { this.ev = []; this.seen = new Map(); this.fly = new Map(); this.wait = 0; this.tk = 0; this.told = 0; this.acc = 0; this.kept = []; this.paid = new Set(); if (this.W) this.W.flush = () => this.drain(); for (const [id, p] of this.P) { p.ship = null; p.inp = null; p.paid = false; if (!p.on) this.P.delete(id); } }
   /* a survival run the host keeps for another day. Everyone gets their own ship back, by the name they play under */
   save() {
     const V = this.sv, W = this.W; if (!V || !V.up().length) return null; const who = n => n.toLowerCase(), crew = [...this.P.values()].filter(p => p.ship && !p.ship.dead && !p.ship.gone).map(p => ({ n: p.name, host: p === this.host ? 1 : 0, S: IW.keepShip(p.ship) }));
     return { ...IW.keepSea(W, V), crew: crew.concat(this.kept), paid: [...new Set([...this.paid, ...[...this.P.values()].filter(p => p.paid).map(p => who(p.name))])] };
   }
   load(o) {
-    let q; try { q = IW.loadSea(o); if (!Array.isArray(o.crew) || !o.crew.length) throw Error('empty'); for (const c of o.crew) IW.unpack(c.S.d); this.clean(); this.W = q.W; this.sv = q.sv; this.kept = o.crew.map(c => ({ n: clean(c.n, 20), host: c.host ? 1 : 0, S: c.S })); this.paid = new Set(o.paid || []);
+    let q; try { q = IW.loadSea(o); if (!Array.isArray(o.crew) || !o.crew.length) throw Error('empty'); for (const c of o.crew) IW.unpack(c.S.d); this.clean(); this.W = q.W; this.W.flush = () => this.drain(); this.sv = q.sv; this.kept = o.crew.map(c => ({ n: clean(c.n, 20), host: c.host ? 1 : 0, S: c.S })); this.paid = new Set(o.paid || []);
       for (const p of this.on()) { p.paid = this.paid.has(p.name.toLowerCase()); this.back(p); } if (!this.sv.crew.length) throw Error('nobody'); q.foes(); } catch (e) { this.W = this.sv = null; this.kept = []; for (const p of this.P.values()) p.ship = null; return e.message === 'nobody' ? 'Nobody here has a ship in that run. Use the same names as when you saved.' : 'That save is damaged and cannot be opened.'; }
     this.set.mode = 'survival'; for (const s of this.W.ships) this.note(s); for (const p of this.on()) if (p.ship) this.full(p); this.lobby(); return '';
   }
@@ -103,12 +103,12 @@ class Room {
   send() {
     const W = this.W, slow = this.tk % 30 === 0; this.drain(); const sh = [], sx = [], now = new Set(); for (const s of W.shells) { now.add(s.id); const k = (s.bounced ? 1 : 0) + (s.skipd ? 2 : 0) + (s.wet ? 4 : 0) + (s.pl || 0) * 8; if (this.fly.get(s.id) !== k) { this.fly.set(s.id, k); sh.push(this.shell(s)); } } for (const id of this.fly.keys()) if (!now.has(id)) { this.fly.delete(id); sx.push(id); }
     const S = W.ships.map(s => [s.id, ...s.pos.map(r2), ...s.q.map(r4), ...s.vel.map(r2), r2(s.thr), this.seen.get(s.id).n, s.turrets.map(t => r3(t.yaw)), s.guns.flatMap(g => [Math.round(g.yaw * 1000), Math.round(g.pitch * 1000)])]), m = { t: 's', at: r3(W.time), S }; if (W.missiles.length || this.hadM) { this.hadM = W.missiles.length > 0; m.mi = W.missiles.map(q => [q.id, q.g.k, q.g.cal, ...q.p.map(r2), ...q.d.map(r3), r2(q.sp), q.by.team, q.t < q.g.time ? 1 : 0, r2(q.g.len)]); } if (this.ev.length) m.ev = this.ev; if (sh.length) m.sh = sh; if (sx.length) m.sx = sx; this.ev = [];
-    if (slow) { const H = [], F = []; for (const s of W.ships) { const q = this.seen.get(s.id), L = []; s.b.forEach((b, i) => { const h = Math.ceil(b.hp); if (b.alive && h !== q.hp[i]) { L.push(i, h); q.hp[i] = h; } }); if (L.length) H.push([s.id, L]); const f = (s.fires || []).map(f => f.i).join(); if (f !== q.f) { q.f = f; F.push([s.id, f ? f.split(',').map(Number) : []]); } } if (H.length) m.H = H; if (F.length) m.F = F; if (this.sv) m.loot = this.loot(); }
+    if (slow) { const H = [], F = []; for (const s of W.ships) { const q = this.seen.get(s.id), L = []; s.b.forEach((b, i) => { const h = Math.ceil(b.hp); if (b.alive && h !== q.hp[i]) { L.push(i, h); q.hp[i] = h; } }); if (L.length) H.push([s.id, L]); const f = (s.fires || []).map(f => f.i).join(); if (f !== q.f) { q.f = f; F.push([s.id, f ? f.split(',').map(Number) : []]); } } if (H.length) m.H = H; if (F.length) m.F = F; if (this.sv) { m.loot = this.loot(); m.wd = W.ships.filter(s => s.wd && s.wd.length && !s.gone).map(s => [s.id, s.wd.map(w => [...w.p.map(r2), w.st, w.at || 0])]); } }
     this.all(m); if (this.tk % 6 === 0) for (const p of this.on()) if (p.ship && !p.ship.gone) this.to(p, this.own(p.ship));
   }
   own(s) { // what only this player needs: guns, locks, water, stores
     const L = s.lock, V = this.sv; return { t: 'me', at: r3(this.W.time), id: s.id, G: s.guns.map(g => [STATES.indexOf(g.state), r2(g.cd), Math.floor(g.left), Math.round(g.temp), g.k, r2(g.spin), g.short ? 1 : 0, r2(g.tof || 0), g.tg || 0, Math.floor(g.max)]), ML: s.launchers.map(l => [l.state, r2(l.cd), Math.floor(l.left)]), con: [...s.con.values()].map(c => [c.s.id, Math.round(c.dist), r4(c.err), c.by]), L: L ? [L.s.id, r2(L.p), r4(L.err), L.blind ? 1 : 0, L.by || []] : 0, K: [...s.locks.values()].map(q => [q.s.id, r2(q.p)]),
-      det: [s.det.power, s.det.gunsWith, r2(s.det.lockTime)], w: s.comps.map(c => Math.round(c.water)), am: Math.round(s.ammo), fu: Math.round(s.fuel), ch: Math.round(s.charge / 1e4), fi: s.fired || 0, hi: s.hits || 0, fr: s.free, sv: V ? [V.mats, V.beaten, V.got, V.level, V.kills, V.bosses, V.chart ? 1 : 0, V.course ? r2(V.course.x) : null] : 0 };
+      det: [s.det.power, s.det.gunsWith, r2(s.det.lockTime)], w: s.comps.map(c => Math.round(c.water)), am: Math.round(s.ammo), fu: Math.round(s.fuel), ch: Math.round(s.charge / 1e4), fi: s.fired || 0, hi: s.hits || 0, fr: s.free, pw: s.pwr ? [s.pwr.max, s.pwr.run, s.pwr.fill, s.pwr.gun].map(v => Math.round(v / 1e4)) : 0, sv: V ? [V.mats, V.beaten, V.got, V.level, V.kills, V.bosses, V.chart ? 1 : 0, V.course ? r2(V.course.x) : null] : 0 };
   }
   judge() {
     const W = this.W, mine = W.ships.filter(s => s.own), foes = W.ships.filter(s => s.team), lose = !mine.some(s => !s.dead), win = !this.sv && foes.length && foes.every(s => s.dead); if (!win && !lose) { this.wait = 0; return; } if ((this.wait += DT) > 6) this.finish(win ? 'win' : 'lose');

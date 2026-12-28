@@ -1,26 +1,26 @@
 {
- "version": "1.43",
+ "version": "1.44",
  "app": 1,
  "files": {
   "index.html": [
-   5276,
-   "6ba534adb0d3d6c86d6521fd916cbad2f0644ae0a22a568ea25ecbc006b34b62"
+   5743,
+   "e8bc2169f95e3958122b2a2b3c922513b610b5253c7864c05cdc31c4545ba35e"
   ],
   "js/battle.js": [
-   62490,
-   "d2e0fd5952698acda219e02569b22c45073407cbe4353c22698b5846af4d8b95"
+   67910,
+   "c535fe9ccc45610e2d1b0c5a7a8e87178db2f0b6c2e33f6379d1b779e85f0bd1"
   ],
   "js/control.js": [
    6918,
    "dc0559d1964968f0b06493600138c8e5a8d2b1d8c13bd399e60820e18cda71ac"
   ],
   "js/coop.js": [
-   23028,
-   "ecfd1af6aca84d67a191d41aa3449170e943f4cc833047828903cef6b1399ba6"
+   23583,
+   "8f1d21ce8b6fc969cfb273fe77ac32a63a8eaa2a4ddf65250e402d8e7948d8a2"
   ],
   "js/designs.js": [
-   41009,
-   "f5b434dd4e70e4894913af86265d286e0d185da82878f8b29fa70bb94e2cfdce"
+   41058,
+   "534bb24a7e1603b103fe81725f846caa7aed7f1ebac475585b3299be6c5bcf37"
   ],
   "js/hitcam.js": [
    8491,
@@ -31,8 +31,8 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   38866,
-   "0c09a03d021c62b8f69ae90ba6b38fe5539db155d12fb3e86a518d70ca4f8ce3"
+   40190,
+   "ba19a1ece753ee83006f7c1cdae00415d5a0f90ad442f3f6c8c3e76f738f3ec5"
   ],
   "js/misshop.js": [
    9469,
@@ -43,32 +43,32 @@
    "d4e33b94163ad163dad85e59d5687559c3bd5189317bcfde1973bbf20394fdf6"
   ],
   "js/render.js": [
-   63589,
-   "41124c48472144601bc3a1543389c6966ae635210e81fa39700de2b436b610ad"
+   66773,
+   "619cc04156ab8fb46b3b24a90e83c53aa69ab464a81fcbd7744b0e6198e00499"
   ],
   "js/room.js": [
-   19758,
-   "b65c2b8887a8a8dab5496cf1559f86091e69cbead14dac8c2e2e9a9421c14598"
+   20105,
+   "14e8eaada4908bd76236611de5baaa654392cee86313f4bc61333ec2016432a9"
   ],
   "js/sim.js": [
-   179933,
-   "0d039e47858b256ed13d1dd90b7ca3cde59d31e1f5857139f0c4fde1f6172491"
+   185214,
+   "6748f131fe29672772c32be4f1eb60980374cb77a8fff13482f5bf364207be2e"
   ],
   "js/survival.js": [
-   29507,
-   "1990f2db9ff1bc755c85c83b7f5c0930efe0e4cd84eb5bf4a605f5ca380e7ee6"
+   37860,
+   "329c1a8e1a53feb454c9005be80a42286d58f76310e60d2a054281e59aaa5a2e"
   ],
   "js/workshop.js": [
    27465,
    "4f15a98ed700b4bbc6f665e67f6078d55301df094863ce2c6d418eecf61a8da6"
   ],
   "js/yard.js": [
-   81031,
-   "f5bded7b75217246d0ade684497ca60e0220cec5fa22e1bb49462c5b1a7bfe33"
+   87522,
+   "9f21ddd6f0e37781488b91ea615456648b0d77d9e0ec40633bbd2d318d777c7a"
   ],
   "style.css": [
-   19751,
-   "1b95b40bd2f4de8178b558fb53163140bb4388eee142c78503a496bdc4cc4d02"
+   20858,
+   "22bc8f1f8b424ea9c46195c3167df00c3e734cfbef09a308457a3f35fa261052"
   ],
   "vendor/OFL.txt": [
    4488,

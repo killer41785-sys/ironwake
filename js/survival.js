@@ -16,8 +16,10 @@ const FIRST = 6, AGAIN = [4, 10]; // beaten ships before a stage's first boss, a
 const WEST = 2000;       // metres to sail west to reach the next stage, from where the chart is used. West is +x
 const AWAY = 5500;       // an enemy left this far behind gives up
 const QUIET = 10;        // seconds without a fight before you may change ships
-const KEYS = ['num', 'td', 'cal', 'ch', 'sh', 'mag', 'nb', 'ms', 'r']; // what can be set on a block. The first two change nothing about the round
+const KEYS = ['opt', 'num', 'td', 'cal', 'ch', 'sh', 'mag', 'nb', 'ms', 'r']; // what can be set on a block. The first three change nothing about the round
 const PRICE = { ammo: 100, fuel: 50 }; // materials for a tonne
+const CALL = 8, CROWD = 4; // seconds between two radio calls, and how many enemies may be about before the radio refuses
+const MAKE = 100, WELD = { rate: 30, more: 1.15, walk: 3, group: 4 }; // kg a converter makes in 2 seconds. A welder: strength mended a second, what it costs compared with your own repairs, metres a second, lost blocks put back at a time
 const costs = new Map(), worthOf = n => costs.has(n) ? costs.get(n) : costs.set(n, IW.stock(n).blocks.reduce((a, b) => a + valueOf(b), 0)).get(n);
 const enemiesOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return IW.STOCK.filter(n => worthOf(n) >= L.min && worthOf(n) <= L.max && (level > 1 || n !== 'Wasp missile boat')); }; // homing missiles start in stage 2
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
@@ -50,6 +52,12 @@ class Survival {
   foes() { return this.W.ships.filter(s => s.team && !s.dead).length; }
   get stage() { return LEVELS[Math.min(this.level, LEVELS.length) - 1]; }
   get last_() { return this.level >= LEVELS.length; }
+  call(m = this.me) { // the radio computer: one enemy ship, now
+    if (m.dead) return { no: 'Your ship is lost.' }; if (!m.radio) return { no: m.b.some(b => b.t === 74 && b.alive) ? 'The radio computer is knocked out.' : 'This ship has no radio computer. It is under Detection.' }; if (this.boss()) return { no: 'The boss is here. Beat it first.' };
+    const w = CALL - (this.W.time - (this.rang === undefined ? -99 : this.rang)), most = CROWD + Math.max(0, this.up().length - 1); if (w > 0) return { no: 'The radio is ready again in ' + Math.ceil(w) + ' s.' }; if (this.foes() >= most) return { no: 'There are ' + this.foes() + ' enemies already. Beat one first.' };
+    this.rang = this.W.time; const b = this.due(); this.spawn(b); this.t = Math.max(this.t, 30); return { ok: true, boss: b ? 1 : 0 };
+  }
+  get quiet() { return this.up().some(m => m.quiet > 0); } // a radio computer is set to: only when called
   boss() { return this.W.ships.find(s => s.boss && !s.dead) || null; }
   due() { return this.kills >= this.bossAt && !this.W.ships.some(s => s.boss); }
   useChart() { // sail west from here to reach the next stage
@@ -67,9 +75,10 @@ class Survival {
   step(dt) {
     const W = this.W, U = this.up(), more = Math.max(0, this.crew.filter(m => !m.gone).length - 1), L = this.stage;
     for (const s of W.ships.slice()) if (s.team) { if (s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; if (s.boss) { this.bosses++; this.kills = 0; this.bossAt = AGAIN[0] + Math.floor(Math.random() * (AGAIN[1] - AGAIN[0] + 1)); } else { this.kills++; if (this.due()) this.t = Math.min(this.t, 25); } } else if (W.time - s.deadAt > WRECK) this.breakUp(s); } else if (W.tick % 60 === 0 && U.length && this.near(s.pos).d > AWAY) { W.events.push({ k: 'left', ship: s }); this.remove(s); } }
+    for (const m of U) { if (W.tick % 120 === 0) this.convert(m); crew(this, m, dt); }
     if (U.length) {
       if (this.course && U.some(m => m.pos[0] >= this.course.x)) this.advance();
-      if ((this.t -= dt) <= 0) { if (this.boss()) this.t = 15; /* the boss comes alone */ else if (this.due()) { this.spawn(true); this.t = L.gap[0]; } else if (this.foes() < (this.beaten < 3 ? 1 : L.most) + more) { this.spawn(); this.t = (L.gap[0] + Math.random() * (L.gap[1] - L.gap[0])) / (1 + .6 * more); } else this.t = 15; }
+      if ((this.t -= dt) <= 0) { if (this.quiet) this.t = 5; else if (this.boss()) this.t = 15; /* the boss comes alone */ else if (this.due()) { this.spawn(true); this.t = L.gap[0]; } else if (this.foes() < (this.beaten < 3 ? 1 : L.most) + more) { this.spawn(); this.t = (L.gap[0] + Math.random() * (L.gap[1] - L.gap[0])) / (1 + .6 * more); } else this.t = 15; }
       this.loot = this.loot.filter(l => {
         l.p[0] += l.v[0] * dt; l.p[2] += l.v[1] * dt; l.v[0] *= 1 - .5 * dt; l.v[1] *= 1 - .5 * dt;
         const N = this.near(l.p), m = N.m, box = m.box; if (N.d > m.radius + REACH) return true; const q = m.toLocal([l.p[0], m.pos[1], l.p[2]]), dx = Math.max(box[0] - q[0], 0, q[0] - box[3]), dz = Math.max(box[2] - q[2], 0, q[2] - box[5]);
@@ -81,6 +90,9 @@ class Survival {
     const cap = this.cap(what, m), room = cap - m[what], word = what === 'ammo' ? 'ammunition' : 'fuel'; if (m.dead) return { no: 'Your ship is lost.' }; if (!cap) return { no: what === 'ammo' ? 'Build an ammo storage first.' : 'Build a fuel tank first.' };
     if (room < 10) return { no: what === 'ammo' ? 'The ammo storage is full.' : 'The fuel tanks are full.' }; const cost = Math.min(Math.ceil(Math.min(room, tonnes * 1000) / 1000 * PRICE[what]), this.mats); if (cost < 1) return { no: 'You have no materials to turn into ' + word + '.' };
     const kg = Math.min(room, cost / PRICE[what] * 1000); this.mats -= cost; m[what] += kg; return { kg, cost };
+  }
+  convert(m) { // the converters aboard, every 2 seconds
+    for (const b of m.makers) { if (!b.alive) continue; const what = b.t === 75 ? 'ammo' : 'fuel', cost = MAKE / 1000 * PRICE[what], cap = this.cap(what, m) * IW.optOf(b)[2] / 100; b.on = 0; if (m[what] + MAKE > cap || this.mats - cost < IW.leaveOf(b)) continue; this.mats -= cost; m[what] += MAKE; b.on = 1; }
   }
   remove(s) { const W = this.W; s.gone = true; W.ships.splice(W.ships.indexOf(s), 1); for (const o of W.ships) { o.con.delete(s.id); if (o.lock && o.lock.s === s) o.lock = null; o.locks.delete(s.id); } }
   worth(s) { let v = 0; for (const b of s.b) if (b.alive) v += valueOf(b) * clamp(b.hp / T[b.t].hp, 0, 1); return Math.round(s.cost * KILL + v * SALVAGE); }
@@ -100,7 +112,7 @@ class Survival {
     let v = 0; for (const i of L) { const b = m.b[i]; v += valueOf(b) * clamp(b.hp / T[b.t].hp, 0, 1) * SALVAGE; b.alive = false; b.hp = 0; b.off = true; m.grid[IW.cid(b.x, b.y, b.z)] = -1; } v = Math.floor(v); this.mats += v; m.refit([]); m.dirty = true; return { got: v };
   }
   tune(list, m = this.me) { // new settings for guns, launchers and pipes that are already on the ship. list = the blocks as they should be. A bigger gun costs the difference, a smaller one pays half of it back
-    if (m.dead) return { no: 'Your ship is lost.' }; const todo = [], J = b => JSON.stringify(KEYS.slice(2).map(k => b[k])), at = IW.at; let up = 0, back = 0; for (const q of list) { const i = at(m.grid, q.x, q.y, q.z), b = m.b[i]; if (i < 0 || !b.alive || b.t !== q.t || !(q.t === 20 || q.t === 62 || T[q.t].port)) continue; const d = valueOf({ ...b, cal: q.cal }) - valueOf(b); d > 0 ? up += d : back -= d; todo.push([b, q]); }
+    if (m.dead) return { no: 'Your ship is lost.' }; const todo = [], J = b => JSON.stringify(KEYS.slice(3).map(k => b[k])), at = IW.at; let up = 0, back = 0; for (const q of list) { const i = at(m.grid, q.x, q.y, q.z), b = m.b[i]; if (i < 0 || !b.alive || b.t !== q.t || !(q.t === 20 || q.t === 62 || T[q.t].port || IW.OPT0[q.t])) continue; const d = valueOf({ ...b, cal: q.cal }) - valueOf(b); d > 0 ? up += d : back -= d; todo.push([b, q]); }
     if (!todo.length) return { no: 'That part is gone.' }; const cost = up - Math.floor(back * SALVAGE); if (cost > this.mats) return { no: 'That needs ' + cost + ' materials. You have ' + this.mats + '.' }; this.mats -= cost;
     const G = new Map([...m.guns.map(g => [m.b[g.bi], [g.left, g.kg, IW.magId(m.b[g.bi])]]), ...m.launchers.map(l => [m.b[l.bi], [l.left, l.g.kg, '']])]), fresh = new Set(); for (const [b, q] of todo) { const was = J(b), r = T[b.t].port ? q.r || 0 : b.r; for (const k of KEYS) if (k !== 'r') b[k] = q[k]; b.r = r; if (J(b) !== was) fresh.add(b); } m.refit([]);
     for (const g of [...m.guns, ...m.launchers]) { const o = G.get(m.b[g.bi]), l = !!g.g; if (!o || !fresh.has(m.b[g.bi]) && o[1] === (l ? g.g.kg : g.kg)) continue; g.left = Math.min(l ? g.max : g.s.rounds, Math.floor(o[0] * o[1] / (l ? g.g.kg : g.kg) + .001)); g.cd = l ? g.reload : g.s.reload; } return { cost, n: todo.length }; // the same weight of rounds stays aboard, and the gun has to load again
@@ -123,8 +135,41 @@ class Survival {
     const r = this.patch(m.b.keys(), m); let left = this.mats; const by = new Map(), out = [], q = [];
     for (const b of this.lost(m)) by.set(IW.cid(b.x, b.y, b.z), b); const near = (x, y, z) => { for (const d of IW.DIRS) { if (!IW.inGrid(x + d[0], y + d[1], z + d[2])) continue; const k = IW.cid(x + d[0], y + d[1], z + d[2]), b = by.get(k); if (!b) continue; const L = T[b.t].len ? IW.pieceCells(b).map(c => by.get(IW.cid(c.x, c.y, c.z))) : [b]; for (const c of L) by.delete(IW.cid(c.x, c.y, c.z)); q.push({ L, y: Math.min(...L.map(c => c.y)), v: L.reduce((a, c) => a + valueOf(c), 0) }); } };
     for (const b of m.b) if (b.alive) near(b.x, b.y, b.z);
-    while (q.length) { let k = 0; for (let i = 1; i < q.length; i++) if (q[i].y < q[k].y) k = i; const u = q.splice(k, 1)[0]; if (u.v > left) continue; left -= u.v; for (const b of u.L) { out.push({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r, c: b.c, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb, num: b.num, td: b.td, ms: b.ms }); near(b.x, b.y, b.z); } }
+    while (q.length) { let k = 0; for (let i = 1; i < q.length; i++) if (q[i].y < q[k].y) k = i; const u = q.splice(k, 1)[0]; if (u.v > left) continue; left -= u.v; for (const b of u.L) { out.push({ t: b.t, x: b.x, y: b.y, z: b.z, r: b.r, c: b.c, cal: b.cal, ch: b.ch, sh: b.sh, mag: b.mag, nb: b.nb, num: b.num, td: b.td, ms: b.ms, opt: b.opt, fr: b.fr }); near(b.x, b.y, b.z); } }
     let n = r.n; if (out.length) { const put = m.refit(out); n += put.length; const c = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= c; r.cost += c; } return { cost: r.cost, n, left: this.bill(m) };
+  }
+}
+/* ---------- the welders ---------- */
+/* Each living welder's quarters has one welder, m.wd = [{q: its quarters, p: where it is on the ship's grid, path, job, st: 0 aboard, 1 on the way, 2 welding, at: what it welds}].
+   They walk over the outside of the ship and through empty rooms, and pass through a wall when there is no other way. */
+const SIDE = IW.DIRS, EDGE = []; for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const e = SIDE[i].map((v, k) => v + SIDE[j][k]); if (e.some(v => v)) EDGE.push(e); }
+let far = null, from = null; const STEPS = 14;
+function seek(m, p, want) { // the cheapest way from p to a cell next to one of these blocks. want = Map cell -> anything -> {path, cell} or null
+  const N = IW.NCELL, grid = m.grid; if (!far) { far = new Uint16Array(N); from = new Int32Array(N); } far.fill(65535); const free = (x, y, z) => !IW.inGrid(x, y, z) || grid[IW.cid(x, y, z)] < 0;
+  const cost = (x, y, z) => { if (!free(x, y, z)) return 8; if (y && !free(x, y - 1, z)) return 1; for (const e of SIDE) if (!free(x + e[0], y + e[1], z + e[2])) return 2; for (const e of EDGE) if (!free(x + e[0], y + e[1], z + e[2])) return 3; return 0; }; // 0 = nothing to hold on to
+  const Q = Array.from({ length: STEPS }, () => []), s = p.map((v, i) => Math.round(v)); if (!IW.inGrid(...s)) return null; const s0 = IW.cid(...s); far[s0] = 0; from[s0] = -1; Q[0].push(s0); let left = 1;
+  for (let d = 0; left; d++) { const L = Q[d % STEPS]; for (let i = 0; i < L.length; i++) { const c = L[i]; left--; if (far[c] !== d) continue; const x = c % IW.GX - IW.OX, y = (c / IW.GX | 0) % IW.GRIDY, z = (c / (IW.GX * IW.GRIDY) | 0) - IW.OZ;
+    for (const e of SIDE) { const X = x + e[0], Y = y + e[1], Z = z + e[2]; if (!IW.inGrid(X, Y, Z)) continue; const k = IW.cid(X, Y, Z); if (want.has(k)) { const path = []; for (let q = c; q >= 0; q = from[q]) path.push([q % IW.GX - IW.OX, (q / IW.GX | 0) % IW.GRIDY, (q / (IW.GX * IW.GRIDY) | 0) - IW.OZ]); return { path: path.reverse(), cell: k }; }
+      if (far[k] <= d + 1) continue; const w = cost(X, Y, Z); if (!w || far[k] <= d + w) continue; far[k] = d + w; from[k] = c; Q[(d + w) % STEPS].push(k); left++; } } L.length = 0; if (d > 60000) break; }
+  return null;
+}
+function findJob(V, m, w) { // the nearest lost block that would hold or badly damaged one, and when there are none, the nearest damaged one
+  let want = new Map(); const mild = new Map(), busy = new Set(); for (const o of m.wd) if (o !== w && o.job) for (const b of o.job.L) busy.add(b); let gone = 0; m.b.forEach(b => { if (b.alive) { if (b.hp < T[b.t].hp - .5 && !busy.has(b)) (b.hp < T[b.t].hp * .5 ? want : mild).set(IW.cid(b.x, b.y, b.z), b); } else if (!b.off) gone++; });
+  if (gone) { const L = V.lost(m).filter(b => !busy.has(b) && !(b.nope > V.W.time) && m.grid[IW.cid(b.x, b.y, b.z)] < 0); w.lost = new Map(L.map(b => [IW.cid(b.x, b.y, b.z), b])); for (const [k, b] of w.lost) if (SIDE.some(e => { const j = IW.at(m.grid, b.x + e[0], b.y + e[1], b.z + e[2]); return j >= 0 && (m.b[j].grp < 0 || m.b[j].grp === b.grp); })) want.set(k, b); } else w.lost = null;
+  let r = want.size ? seek(m, w.p, want) : null; if (!r) { if (!mild.size) return false; want = mild; r = seek(m, w.p, want); if (!r) return false; } const b = want.get(r.cell); let L = [b];
+  if (b.alive) { if (T[b.t].len) L = IW.pieceOf(m.b, m.grid, m.b.indexOf(b)).map(i => m.b[i]); } else { const S0 = w.lost, seen = new Set(), add = c => { for (const q of T[c.t].len ? IW.pieceCells(c) : [c]) { const k = IW.cid(q.x, q.y, q.z), o = S0.get(k); if (o && !seen.has(o)) { seen.add(o); L.push(o); } } }; L = []; add(b); for (let i = 0; i < L.length && L.length < WELD.group; i++) for (const e of SIDE) { const o = S0.get(IW.cid(L[i].x + e[0], L[i].y + e[1], L[i].z + e[2])); if (o && L.length < WELD.group) add(o); } }
+  w.job = { L, new: !b.alive, need: L.reduce((a, q) => a + T[q.t].hp / (T[q.t].len || 1), 0), done: 0 }; w.path = r.path; w.k = 0; w.at = [b.x, b.y, b.z]; return true;
+}
+function crew(V, m, dt) {
+  if (!m.beds.length) { if (m.wd) m.wd = null; return; } if (!m.wd) m.wd = []; if (m.wd.length !== m.beds.length || m.wd.some(w => !w.q.alive)) { m.wd = m.wd.filter(w => w.q.alive && m.beds.includes(w.q)); for (const q of m.beds) if (q.alive && !m.wd.some(w => w.q === q)) m.wd.push({ q, p: [q.x, q.y, q.z], st: 0, t: Math.random(), owe: 0, path: null, job: null }); }
+  for (const w of m.wd) {
+    if (!w.job && (w.t -= dt) <= 0) { w.t = 1 + Math.random() * .5; if (V.mats - 1 >= IW.leaveOf(w.q) && findJob(V, m, w)) ; else if (!w.path && Math.hypot(w.p[0] - w.q.x, w.p[1] - w.q.y, w.p[2] - w.q.z) > .6) { const r = seek(m, w.p, new Map([[IW.cid(w.q.x, w.q.y, w.q.z), 1]])); w.path = r ? r.path.concat([[w.q.x, w.q.y, w.q.z]]) : [[w.q.x, w.q.y, w.q.z]]; w.k = 0; w.at = null; } }
+    if (w.path) { let s = WELD.walk * dt; while (s > 0 && w.k < w.path.length) { const g = w.path[w.k], d = Math.hypot(g[0] - w.p[0], g[1] - w.p[1], g[2] - w.p[2]); if (d <= s) { w.p = g.slice(); w.k++; s -= d; } else { for (let i = 0; i < 3; i++) w.p[i] += (g[i] - w.p[i]) / d * s; s = 0; } } w.st = 1; if (w.k >= w.path.length) { w.path = null; w.st = 0; } if (w.path) continue; }
+    const J = w.job; if (!J) { w.st = 0; continue; } const stop = () => { w.job = null; w.t = 0; w.st = 0; };
+    if (J.new ? J.L.some(b => m.grid[IW.cid(b.x, b.y, b.z)] >= 0) : !J.L.some(b => b.alive && b.hp < T[b.t].hp)) { stop(); continue; } // somebody else did it, or it is gone
+    const step = J.new ? Math.min(WELD.rate * dt, J.need - J.done) : WELD.rate * dt, bill = WELD.more * (J.new ? J.L.reduce((a, b) => a + valueOf(b), 0) * step / J.need : J.L.reduce((a, b) => a + (b.alive ? valueOf(b) * Math.min(step, T[b.t].hp - b.hp) / T[b.t].hp : 0), 0)); if (V.mats - Math.floor(w.owe + bill) < IW.leaveOf(w.q)) { stop(); w.t = 3; continue; } w.st = 2; w.owe += bill; const pay = Math.floor(w.owe); w.owe -= pay; V.mats -= pay;
+    if (!J.new) { for (const b of J.L) if (b.alive) b.hp = Math.min(T[b.t].hp, b.hp + step); continue; }
+    if ((J.done += step) < J.need - 1e-6) continue; if (V.W.flush) V.W.flush(); /* what happened so far still means the old blocks */ const put = m.refit(J.L); if (!put.length) for (const b of J.L) b.nope = V.W.time + 30; else V.W.events.push({ k: 'mended', ship: m, n: put.length }); stop();
   }
 }
 /* ---------- a saved run ---------- */
@@ -143,7 +188,7 @@ const keepRun = (W, me, V) => ({ ...keepSea(W, V), me: keepShip(me) });
 function loadSea(o) { // the sea as it was, without the players' ships -> {W, sv}, or an error is thrown when the save is damaged
   if (!o || o.v !== 1) throw Error('not a save'); const W = new World({ sea: o.sea, skill: 1 }); W.time = o.time; const sv = new Survival(W, null, o.mats); const n = (v, d) => Number.isFinite(v) ? v : d; Object.assign(sv, { level: clamp(n(o.level, 1) | 0, 1, LEVELS.length), kills: n(o.kills, Math.min(o.beaten, FIRST) /* saved before there were bosses */), bossAt: n(o.bossAt, FIRST), bosses: n(o.bosses, 0), chart: !!o.chart, course: Number.isFinite(o.course) ? { x: o.course } : null, t: o.t, got: o.got, beaten: o.beaten, last: o.last, loot: o.loot.map(l => ({ p: [l[0], 0, l[1]], v: [l[2], l[3]], val: l[4], r: l[5], ch: l[6] || 0 })) }); return { W, sv, foes: () => { for (const f of o.foes) putShip(W, f, 1); } }; }
 function loadRun(o) { const { W, sv, foes } = loadSea(o), me = putShip(W, o.me, 0); sv.me = me; sv.crew.push(me); foes(); return { W, me, sv }; }
-Ship.prototype.lift = function (k) { // everything k blocks higher in the building grid, to make room under the keel. The ship itself does not move
+Ship.prototype.lift = function (k) { for (const w of this.wd || []) { w.p[1] += k; w.path = w.job = null; w.t = 0; } // everything k blocks higher in the building grid, to make room under the keel. The ship itself does not move
   for (const b of this.b) b.y += k; this.com[1] += k; if (this.wl0 !== null) this.wl0 += k; this.b = this.b.filter(b => b.y < IW.GY); this.grid = IW.makeGrid(this.b); const c = new this.comp.constructor(this.comp.length); this.comps.forEach((q, i) => { q.cells = q.cells.filter(p => (p[1] += k) < IW.GY); for (const p of q.cells) c[IW.cid(p[0], p[1], p[2])] = i + 1; }); this.comp = c;
 };
 Ship.prototype.refit = function (add) { // put new blocks on a living ship and work everything out again. Returns the blocks that really went on
@@ -151,14 +196,14 @@ Ship.prototype.refit = function (add) { // put new blocks on a living ship and w
   const old = this.b, gunOf = new Map(this.guns.map(g => [old[g.bi], g])), yaw = new Map(this.turrets.map(t => [old[t.ring], t.yaw])), was = this.comp, wet = this.comps; let b, all, turrets, grid;
   for (let pass = 0; pass < 4; pass++) {
     const cells = new Set(add.map(k => IW.cid(k.x, k.y, k.z))); add = IW.wholes(add.filter(k => this.grid[IW.cid(k.x, k.y, k.z)] < 0));
-    b = old.filter(k => k.alive || !cells.has(IW.cid(k.x, k.y, k.z))); if (b.length < old.length) { const d = new Set(IW.wholes(b.filter(k => !k.alive))); b = b.filter(k => k.alive || d.has(k)); } const n = b.length; for (const k of add) b.push({ t: k.t, x: k.x, y: k.y, z: k.z, r: k.r || 0, c: k.c || 0, cal: k.cal, ch: k.ch, sh: k.sh, mag: k.mag, nb: k.nb, num: k.num, td: k.td, ms: k.ms, hp: T[k.t].hp, alive: true });
+    b = old.filter(k => k.alive || !cells.has(IW.cid(k.x, k.y, k.z))); if (b.length < old.length) { const d = new Set(IW.wholes(b.filter(k => !k.alive))); b = b.filter(k => k.alive || d.has(k)); } const n = b.length; for (const k of add) b.push({ t: k.t, x: k.x, y: k.y, z: k.z, r: k.r || 0, c: k.c || 0, cal: k.cal, ch: k.ch, sh: k.sh, mag: k.mag, nb: k.nb, num: k.num, td: k.td, ms: k.ms, opt: k.opt, fr: k.fr, hp: T[k.t].hp, alive: true });
     all = b.map(k => ({ ...k, alive: true })); /* shot-away blocks still count as walls here, so a hole stays a hole and does not flood a space at once */ turrets = IW.findTurrets(all, IW.makeGrid(all)); b.forEach((k, i) => { k.grp = all[i].grp; }); grid = IW.makeGrid(b);
     const loose = new Set(IW.looseBlocks(b, grid, turrets)), bad = new Set(); for (let i = n; i < b.length; i++) if (loose.has(i)) bad.add(i - n); if (!bad.size) break; add = IW.wholes(add.filter((k, i) => !bad.has(i)));
   }
   if (up && !add.length) { this.lift(-up); return this.refit([]); } // nothing held under there
   this.b = b; this.grid = grid; this.turrets = turrets; for (const t of turrets) t.yaw = yaw.get(b[t.ring]) || 0;
   const air = IW.findAir(all, null); this.comp = air.comp; this.comps = air.comps; for (const c of this.comps) { let w = 0; for (const p of c.cells) { const o = was[IW.cid(p[0], p[1], p[2])]; if (o > 0) w += wet[o - 1].water / wet[o - 1].cells.length; } c.water = Math.min(w, c.cells.length); } this.water = this.comps.reduce((a, c) => a + c.water, 0);
-  const at = new Map(b.map((k, i) => [k, i])); this.guns = []; for (const [k, g] of gunOf) if (at.has(k)) { g.bi = at.get(k); this.guns.push(g); }
+  const at = new Map(b.map((k, i) => [k, i])); if (this.fires) this.fires = this.fires.filter(q => { const i = at.get(old[q.i]); q.i = i; return i !== undefined; }); this.guns = []; for (const [k, g] of gunOf) if (at.has(k)) { g.bi = at.get(k); this.guns.push(g); }
   this.findHoles(); this.refresh(); for (const g of this.guns) if (g.s.rounds > g.max) { if (!this.supply) g.left += g.s.rounds - g.max; g.max = g.s.rounds; }
   this.n0 = b.filter(k => !k.off).length; this.cost = b.reduce((s, k) => s + (k.alive ? valueOf(k) : 0), 0); this.zr = null; for (const s of this.world.shells) if (s.in === this) { s.in = null; s.passed = null; }
   if (this.guns.length) this.pref = clamp(280 + this.mainCal * 3.6, 350, 1500); return b.slice(b.length - add.length);
