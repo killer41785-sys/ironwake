@@ -29,14 +29,16 @@
 </main>
 
 <section id="hud" hidden>
-  <div id="scope" hidden><canvas id="scv"></canvas><p id="sinfo"></p></div><canvas id="compass" width="1040" height="100" aria-label="Compass"></canvas><div id="cross"><i></i><span id="rng"></span></div><div id="marks"></div><div id="lmarks"></div><div id="mats" class="pl" hidden></div>
+  <div id="scope" hidden><canvas id="scv"></canvas><p id="sinfo"></p></div><canvas id="compass" width="1040" height="100" aria-label="Compass"></canvas><div id="cross"><i></i><span id="rng"></span></div><div id="nose" hidden><i></i></div><div id="drop" hidden><i></i><span></span></div><div id="marks"></div><div id="lmarks"></div><div id="mats" class="pl" hidden></div>
   <div id="me" class="pl"><strong id="mName"></strong><div class="row"><span id="mSpd"></span><span id="mHdg"></span></div><div id="tele"></div><canvas id="prof" width="560" height="190"></canvas><div class="row"><span id="mDmg"></span><span id="mWat"></span></div><div id="mPow" aria-label="Power"></div><div id="mNav" hidden></div></div>
   <div id="gunsbar"></div>
   <div id="foes" class="pl"></div>
   <canvas id="radar" width="300" height="300"></canvas>
   <div id="log" aria-live="polite"></div>
   <p id="cineh">W A S D fly &nbsp; E Q up and down &nbsp; Shift faster &nbsp; Wheel sets the speed &nbsp; Tab back to your ship. The crew fights on.</p>
-  <div id="bkeys">W S engine &nbsp; A D rudder &nbsp; Mouse aim &nbsp; Click fire &nbsp; Shift scope, wheel zooms it &nbsp; 1 to 9 gun numbers, 0 all &nbsp; T lock on &nbsp; X let go &nbsp; G crew aims &nbsp; E missile &nbsp; Q torpedo &nbsp; L laser &nbsp; H hit camera &nbsp; N manoeuvre computer &nbsp; Tab free camera &nbsp; C fire control &nbsp; <span class="so">B build &nbsp; R make ammo &nbsp; F make fuel &nbsp; M sea chart &nbsp; J&nbsp;calls&nbsp;an&nbsp;enemy &nbsp;</span> Esc menu</div>
+  <div id="lkeys" hidden>W forward &nbsp; S brake, then back &nbsp; A D steer &nbsp; O your vehicles &nbsp; Mouse aim &nbsp; Click or Space fire &nbsp; Shift scope &nbsp; R back on its wheels &nbsp; Backspace back to the start &nbsp; Tab free camera &nbsp; Esc menu</div>
+  <div id="akeys" hidden>Mouse flies it &nbsp; Shift more engine &nbsp; Ctrl less &nbsp; W S nose down and up &nbsp; A D roll &nbsp; Q E turn &nbsp; N autopilot &nbsp; O your vehicles &nbsp; Click or Space fire &nbsp; Z scope &nbsp; B bomb &nbsp; V bomb sight &nbsp; F missile and torpedo &nbsp; <span class="ns">R back in the air &nbsp; Backspace back to the start &nbsp;</span> <span class="so">U build &nbsp; M sea chart &nbsp;</span> Tab free camera &nbsp; Esc menu</div>
+  <div id="bkeys">W S engine &nbsp; A D rudder &nbsp; Mouse aim &nbsp; Click fire &nbsp; Shift scope, wheel zooms it &nbsp; 1 to 9 gun numbers, 0 all &nbsp; T lock on &nbsp; X let go &nbsp; G crew aims &nbsp; E missile &nbsp; Q torpedo &nbsp; K drop bomb &nbsp; L laser &nbsp; H hit camera &nbsp; N manoeuvre computer &nbsp; O your vehicles &nbsp; Tab free camera &nbsp; C fire control &nbsp; <span class="so">B build &nbsp; R make ammo &nbsp; F make fuel &nbsp; M sea chart &nbsp; J&nbsp;calls&nbsp;an&nbsp;enemy &nbsp;</span> Esc menu</div>
 </section>
 
 <div id="modal" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
@@ -44,11 +46,12 @@
 
 <script src="vendor/three.min.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/bombs.js"></script><script src="js/land.js"></script><script src="js/air.js"></script><script src="js/fleet.js"></script>
 <script src="js/designs.js"></script>
 <script src="js/survival.js"></script>
-<script src="js/render.js"></script>
-<script src="js/warnings.js"></script><script src="js/yard.js"></script><script src="js/workshop.js"></script><script src="js/misshop.js"></script><script src="js/control.js"></script>
-<script src="js/hitcam.js"></script><script src="js/replay.js"></script><script src="js/battle.js"></script><script src="js/room.js"></script><script src="js/peer.js"></script><script src="js/coop.js"></script>
+<script src="js/render.js"></script><script src="js/landview.js"></script><script src="js/airview.js"></script><script src="js/bombview.js"></script>
+<script src="js/warnings.js"></script><script src="js/yard.js"></script><script src="js/workshop.js"></script><script src="js/misshop.js"></script><script src="js/bombshop.js"></script><script src="js/control.js"></script>
+<script src="js/hitcam.js"></script><script src="js/replay.js"></script><script src="js/battle.js"></script><script src="js/fleetview.js"></script><script src="js/room.js"></script><script src="js/peer.js"></script><script src="js/coop.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
