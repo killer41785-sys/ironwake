@@ -1,5 +1,5 @@
 {
- "version": "1.52",
+ "version": "1.53",
  "app": 1,
  "files": {
   "index.html": [
@@ -7,16 +7,16 @@
    "1cd42a6650f9243f057ab1f21a23181923351c28e5d0fd3dac5642ce4fff8998"
   ],
   "js/air.js": [
-   17944,
-   "a5e6353bc9fbe80a23099059e29194feef80a38322cfc1e2ba72613c87955d85"
+   18873,
+   "0e94c7da7e6d517ed8fb1a45ecdad78fbcb28f773c4382d9414e5f03ecd51fb4"
   ],
   "js/airview.js": [
    9553,
    "a2af6d3bcd967250051d38f3aa239e7af1ea2637e1d2cb5788a218684629effd"
   ],
   "js/battle.js": [
-   79211,
-   "8938487c7045cc95dcb92d68ba44c2b889fbc11847818ce36bf2e60a94f1e019"
+   80205,
+   "7a15716e9c3f2d35a0a3fbda48642828039e521455adb1dd597c5cbf4d144da6"
   ],
   "js/bombs.js": [
    18408,
@@ -35,8 +35,8 @@
    "a92a1d2ec01a73ced0cdc716bd5c8c8a2b59bfaaa68cdcd50758677ed734739d"
   ],
   "js/coop.js": [
-   23883,
-   "ac7f46efb784222c50b07caf0e186bf4c14bd220f0b3abfea29a9dcc9050e8a0"
+   25884,
+   "cd515ab43a339ceaf7389ba7610da163cac90a2270dc7171ebd62e38d7db29a1"
   ],
   "js/designs.js": [
    64502,
@@ -47,28 +47,28 @@
    "d3bdaf7d0a59c08a715df8f824669497c531c81a62eb00838f058e0b646903e6"
   ],
   "js/fleetview.js": [
-   7313,
-   "3bc7ec858cd3393c997b0c7003d6d9b5340afadd2b253ae9c671720862d1b2bd"
+   7801,
+   "55871d8ff47378851df46295ae3251840b2b6ac16df6e11e8a487a9f4ee494ff"
   ],
   "js/hitcam.js": [
    9361,
    "19cbfe9eccc2f2946a1fbcbe0bf12844762370d54e2c11fb95c6130ecccd33a2"
   ],
   "js/host.js": [
-   832,
-   "8c4ab061d60c1916763030371b6f6642a20b27114bbc71667b5955b9a7afec23"
+   865,
+   "779478fe75686e621d2f61c9459cd83a44bc8e77aa024276864f134b741fc43e"
   ],
   "js/land.js": [
-   22835,
-   "14f3039720235084635cdc22caeb90a08bbe4e7b345a3c77a76bf3f9ab91450a"
+   23797,
+   "a77650b19db002cd00571e28e096f963352eadc75382fcdbbe495747ca34ab2d"
   ],
   "js/landview.js": [
    20567,
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   46350,
-   "3bfb2c2b12375bf6bcf0d5ac36834d4a92d4a621792059ee37b90e38c333aca3"
+   47265,
+   "83c68d64c0611cbcb9e8901ee15d1e0d123c039670afbbcbb907911192adb642"
   ],
   "js/misshop.js": [
    9692,
@@ -87,16 +87,16 @@
    "090f142c5f888baedeb06080b8adb8a276ecda0deebcbc55e36a36490f3501a0"
   ],
   "js/room.js": [
-   20298,
-   "e463bf25b440a3c3b49681073d6a242eeec742e25d70b06e5a02f731aa021a09"
+   25455,
+   "6a61da676771135c77905493b1f35b6e6b0bb8644de092fd376279ea55b09c27"
   ],
   "js/sim.js": [
-   207431,
-   "a3ca8f55434bf5fe0c2b192e7de608f0875092efd480bd721550bc27f94be83f"
+   207839,
+   "8f06d01b9e7030b7772b280123c2c4f9d76463008ae571bfe40e1e1c71cfb063"
   ],
   "js/survival.js": [
-   48254,
-   "0f38c33b801ef2a5adb88a4f11b6faa2967aa3ad136d62bb35635325d4ee40b6"
+   48378,
+   "6f01325f0bfc5bc1d7f8767a41756b70d41e4ea70e1a1c1ced579ef7c88ad0e1"
   ],
   "js/warnings.js": [
    10580,
@@ -107,8 +107,8 @@
    "4f15a98ed700b4bbc6f665e67f6078d55301df094863ce2c6d418eecf61a8da6"
   ],
   "js/yard.js": [
-   98256,
-   "cbc3b75dd914cbfd64aff6989f394c99f1e5d188486c54aa40e155427f10cc0f"
+   98458,
+   "c4cfbd6d17fe8c4fd003c4153434f1f5de4ca0cee6b0100d11034a71d5d846cc"
   ],
   "style.css": [
    24097,

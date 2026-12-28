@@ -1,5 +1,5 @@
 // Taking the guns over by hand, the hit camera's record and saved survival runs, no browser needed: node tests/hand.cjs
-require('../js/sim.js'); require('../js/designs.js'); require('../js/survival.js'); require('../js/room.js');
+require('../js/sim.js'); require('../js/designs.js'); for (const f of ['bombs', 'land', 'air', 'fleet', 'survival', 'room']) require('../js/' + f + '.js');
 const IW = globalThis.IW, { T } = IW; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); };
 const run = (W, s, f) => { for (let i = 0; i < s * 60; i++) { f && f(); W.step(1 / 60); } };
 const name = IW.STOCK.find(n => IW.report(IW.stock(n).blocks.map(b => ({ ...b }))).det.gunsWith > 0 && /destroyer/i.test(n)) || IW.STOCK.find(n => IW.report(IW.stock(n).blocks.map(b => ({ ...b }))).det.gunsWith > 0);

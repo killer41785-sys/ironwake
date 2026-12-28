@@ -1,5 +1,5 @@
 // The bosses of survival, without graphics: node tests/bosses.cjs
-for (const f of ['sim', 'designs', 'survival', 'room']) require('../js/' + f + '.js');
+for (const f of ['sim', 'bombs', 'land', 'air', 'fleet', 'designs', 'survival', 'room']) require('../js/' + f + '.js');
 const IW = globalThis.IW; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); };
 const meet = (boss, foe, level, dist = 1000, far) => { const W = new IW.World({ sea: .4 }), me = W.add(IW.stock(foe), { team: 0, player: true }), sv = new IW.Survival(W, me, 0); sv.t = 1e9; sv.level = level; me.gunnery = () => {}; const b = sv.arrive(boss, 0, dist, Math.PI, true, 0); return { W, me, sv, b, ev: [] }; }, run = (o, s, f) => { for (let i = 0; i < s * 60; i++) { o.W.step(1 / 60); for (const e of o.W.events) { e.at = o.W.time; o.ev.push(e); } o.W.events.length = 0; if (f && f()) return true; } return false; };
 ok('ten stages, ten bosses', IW.STAGES === 10 && IW.BOSSES.length === 10);

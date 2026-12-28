@@ -80,13 +80,14 @@ class Survival {
     this.mats = mats; this.level = 1; this.t = 25; this.loot = []; this.got = 0; this.beaten = 0; this.kills = 0; this.bossAt = FIRST; this.bosses = 0; this.chart = false; this.course = null; W.survival = this; W.skill = 1; this.last = ''; if (me) this.join(me); }
   join(me) { this.crew.push(me); if (!this.me) this.me = me;
     me.supply = true; for (const g of me.guns) g.left = Math.floor(g.s.rounds * .2); for (const l of me.launchers) l.left = 0; me.ammo = me.stores * IW.STORE * .5; me.fuel = me.tanks * IW.TANK * .7;
-    if (me.bought && IW.craft && IW.craft(me)) { me.fuel = me.tanks * IW.TANK; for (const g of me.guns) g.left = g.s.rounds; if (!me.stores) for (const l of me.launchers) l.left = l.max; } } // an aircraft comes ready to go
+    if (IW.craft && IW.craft(me)) { me.fuel = me.tanks * IW.TANK; for (const g of me.guns) g.left = g.s.rounds; if (!me.stores) for (const l of me.launchers) l.left = l.max; } } // an aircraft comes ready to go
+  get most() { return OWN + (this.players > 1 ? 2 : 0); } // how many vehicles you may have, or your team in co-op
   up() { return this.crew.filter(m => !m.dead && !m.gone); }
   get players() { return this.crew.filter(m => !m.gone && !m.bought).length || 1; }
   /* ---------- several vehicles, each one paid for in full ---------- */
   buyCost(d) { return d.blocks.reduce((a, b) => a + valueOf(b), 0); }
   canBuy(d, m = this.me) { // '' or why not
-    const c = this.buyCost(d), can = IW.canDo(d); if (!d.blocks.some(b => b.t === 10)) return 'It needs a command bridge.'; if (this.up().length >= OWN) return 'You already have ' + OWN + ' vehicles.'; if (!can.fly && can.drive) return 'It cannot swim.';
+    const c = this.buyCost(d), can = IW.canDo(d); if (!d.blocks.some(b => b.t === 10)) return 'It needs a command bridge.'; if (this.up().length >= this.most) return 'You already have ' + this.most + ' vehicles.'; if (!can.fly && can.drive) return 'It cannot swim.';
     if (can.fly && !d.blocks.some(b => b.t === 12)) return 'It needs a fuel tank.'; const r = IW.report(d.blocks.map(b => ({ ...b }))); if (!can.fly && r.waterline === null) return 'It is too heavy to float.'; if (c > this.mats) return 'You have ' + this.mats + '.'; if (m.dead) return 'Take the helm of another vehicle first.'; const q = this.calm(m); return q ? 'You were in a fight a moment ago. Wait ' + Math.ceil(q) + ' s more.' : ''; }
   buy(d, m = this.me) {
     const no = this.canBuy(d, m); if (no) return { no }; const cost = this.buyCost(d), h = Math.atan2(m.R[2], m.R[8]), s = this.W.add({ name: d.name, blocks: d.blocks.map(b => ({ ...b })), fc: { ...d.fc } }, { team: 0, x: m.pos[0], z: m.pos[2], heading: h }), air = IW.craft(s); let best = null;
@@ -123,7 +124,7 @@ class Survival {
   step(dt) {
     const W = this.W, U = this.up(), more = this.players - 1, L = this.stage;
     for (const s of W.ships.slice()) if (s.team) { if (s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; if (s.boss) { this.bosses++; this.kills = 0; this.bossAt = AGAIN[0] + Math.floor(Math.random() * (AGAIN[1] - AGAIN[0] + 1)); } else { this.kills++; if (this.due()) this.t = Math.min(this.t, 25); } } else if (W.time - s.deadAt > WRECK) this.breakUp(s); } else if (W.tick % 60 === 0 && U.length && this.near(s.pos).d > AWAY) { W.events.push({ k: 'left', ship: s }); this.remove(s); } }
-    for (const m of this.crew.slice()) if (m.dead && m !== this.me && !m.gone && (m.bought || this.spare)) { if (m.deadAt === undefined) m.deadAt = W.time; else if (W.time - m.deadAt > WRECK) { this.breakUp(m); this.crew.splice(this.crew.indexOf(m), 1); } } // one of your own went down: half of what is left of it floats up
+    for (const m of this.crew.slice()) if (m.dead && m !== this.me && !m.own && !m.gone && (m.bought || this.spare)) { if (m.deadAt === undefined) m.deadAt = W.time; else if (W.time - m.deadAt > WRECK) { this.breakUp(m); this.crew.splice(this.crew.indexOf(m), 1); } } // one of your own went down: half of what is left of it floats up
     if (W.tick % 60 === 0) for (const m of U) if (IW.craft && IW.craft(m)) this.tank(m);
     for (const m of U) { if (W.tick % 120 === 0) this.convert(m); crew(this, m, dt); }
     if (U.length) {

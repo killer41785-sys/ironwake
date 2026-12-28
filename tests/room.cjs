@@ -1,5 +1,5 @@
 // The co-op game itself, without a network: node tests/room.cjs
-for (const f of ['sim', 'designs', 'survival', 'room']) require('../js/' + f + '.js');
+for (const f of ['sim', 'bombs', 'land', 'air', 'fleet', 'designs', 'survival', 'room']) require('../js/' + f + '.js');
 const IW = globalThis.IW; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); };
 const mk = () => { const box = {}, R = new IW.Room('TESTS', (id, t) => { (box[id] = box[id] || []).push(JSON.parse(t)); R.bytes = (R.bytes || 0) + t.length; }); R.box = box; R.last = (id, t) => (box[id] || []).filter(m => m.t === t).pop(); R.run = s => { for (let i = 0; i < s * 60 && R.W; i++) R.step(); }; return R; };
 const code = n => IW.pack(IW.stock(n));

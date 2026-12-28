@@ -1,5 +1,5 @@
 // The stages of survival, without graphics: node tests/stages.cjs
-for (const f of ['sim', 'designs', 'survival', 'room']) require('../js/' + f + '.js');
+for (const f of ['sim', 'bombs', 'land', 'air', 'fleet', 'designs', 'survival', 'room']) require('../js/' + f + '.js');
 const IW = globalThis.IW; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); }, run = (W, s) => { for (let i = 0; i < s * 60; i++) W.step(1 / 60); };
 const make = () => { const W = new IW.World({ sea: .25 }), me = W.add(IW.stock('Mosquito patrol boat'), { team: 0, player: true }); return { W, me, sv: new IW.Survival(W, me, 0) }; }, foes = W => W.ships.filter(s => s.team && !s.dead);
 const beat = (W, sv) => { sv.t = .01; run(W, .1); const f = foes(W)[0]; f.gunnery = () => {}; f.die('test'); run(W, 5); return f; };

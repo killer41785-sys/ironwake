@@ -62,6 +62,11 @@ function airForces(s, dt, add) {
   // the body in the wind, and the ground the wings feel
   { const B = A.body, v = s.dirL(s.vel), a = [(B[4] - B[1]) * (B[5] - B[2]) * .5, (B[3] - B[0]) * (B[5] - B[2]) * .5, (B[3] - B[0]) * (B[4] - B[1])], X = A.S.length ? .35 : 1; a[1] *= X; const c = [.7, .8, .1], F = v.map((q, i) => -.5 * RHO * q * Math.abs(q) * a[i] * c[i] * wall(Math.abs(q))); add(s.pos, s.dirW(F)); }
   s.airW = use; s.flew = 1; s.stall = A.S.length && !A.heli ? stalled / Math.max(1, A.S.filter(q => !q.up).length) : 0; s.fwd = s.dirL(s.vel)[2]; }
+/* The same moving parts on a co-op player's screen, where nothing is worked out: C = what the pilot asked, sent by the host */
+function airShow(s, C, dt) { const A = airOf(s), dead = s.dead, ok = i => s.b[i].alive;
+  for (const q of A.S) if (q.flap && !dead && ok(q.i)) { const dz = clamp((q.z - A.com[2]) / 3, -1, 1), dx = clamp((q.x - A.com[0]) / 3, -1, 1), d = q.up ? -C[2] * dz : C[0] * dz + C[1] * dx; q.d += clamp(clamp(d, -1, 1) * .44 - q.d, -dt * 3, dt * 3); }
+  for (const q of A.props) if (ok(q.i)) q.spin += dt * (q.line >= 0 && !dead ? 30 + 40 * C[3] : 3); for (const q of A.rotors) if (ok(q.i)) q.spin += dt * (q.line >= 0 && !dead ? 26 : 4) * (q.k ? -1 : 1); for (const q of A.tails) if (ok(q.i) && q.line >= 0 && !dead) q.spin += dt * 60;
+  for (const q of A.jets) { const on = ok(q.i) && !s.b[q.i].out && !dead && s.tanks ? C[3] : 0; q.on = (q.on || 0) + clamp(on - (q.on || 0), -dt * .6, dt * .6); } }
 /* In the air from the start: h metres up, already flying */
 function airPlace(s, x, z, h, heading = 0, speed) { const A = airOf(s), rep = airReport(s.b, { mass: s.mass, com: s.com, power: s.pow }); s.q = [0, Math.sin(heading / 2), 0, Math.cos(heading / 2)]; IW.qmat(s.q, s.R); const v = speed === undefined ? A.heli ? 0 : rep.stall * 1.5 / 3.6 : speed; s.vel = s.dirW([0, 0, v]); s.w = [0, 0, 0]; s.pos = [x, h, z]; s.thr = 0; s.ctrl.throttle = A.heli ? .5 : .8; s.fly = undefined; }
 
@@ -80,5 +85,5 @@ function airReport(blocks, r) {
     if (!flat.some(s => s.flap && Math.abs(s.z - c[2]) > 2)) W.push('Nothing moves the nose up and down. Put control flaps on the tail.'); if (!flat.some(s => s.flap && Math.abs(s.x - c[0]) > 1.5)) W.push('Nothing rolls it. Put control flaps at the wing tips.'); if (!A.S.some(s => s.up)) W.push('No upright tail fin, so it slides sideways.');
     if (out.steady < 0) W.push('The lift is ahead of the weight, so it flips over. Move the wings back, or the weight forward.'); const side = flat.reduce((a, s) => a + s.c * s.x, 0) / A.area - c[0]; if (Math.abs(side) > .6) W.push('One side lifts more than the other. Make both wings the same.'); }
   if (A.props.some(q => q.line < 0)) W.push('An aircraft propeller gets no engine power. Join the engine to its back with drive shafts.'); if (A.jets.length && !blocks.some(b => b.t === 12)) W.push('A jet engine needs a fuel tank.'); return out; }
-Object.assign(IW, { findWings, airOf, airForces, airPlace, airReport, isAir, AIRK: K });
+Object.assign(IW, { findWings, airOf, airForces, airShow, airPlace, airReport, isAir, AIRK: K });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

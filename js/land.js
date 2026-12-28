@@ -98,6 +98,11 @@ function landForces(s, dt, add) {
   if (IW.airOf && s.b.some(IW.isAir)) return; /* what flies has its own wind, in air.js */
   const B = s.box, A = (B[3] - B[0]) * (B[4] - B[1]) * .6, sp = Math.hypot(...s.vel), D = -.5 * 1.22 * A * sp; add(s.pos, [s.vel[0] * D, s.vel[1] * D, s.vel[2] * D]); // the wind
 }
+/* The wheels on a co-op player's screen: L = for each one how far it is pressed in (cm, -1 = off the ground), its angle and its turning speed, sent by the host */
+function landShow(s, L, dt) { const C = chassisOf(s), G = s.world.land, k = Math.min(1, dt * 15); if (L.length !== C.wheels.length * 3) return;
+  C.wheels.forEach((w, i) => { const c = L[i * 3]; w.c += (Math.max(0, c) / 100 - w.c) * k; w.a += (L[i * 3 + 1] / 100 - w.a) * k; w.sv = L[i * 3 + 2] / 10; w.spin += w.sv * dt; w.N = c < 0 ? 0 : 1; w.slip = 0; if (w.N) { const p = s.toWorld(w.x, w.y - w.h, w.z); w.p = [p[0], G.h(p[0], p[2]), p[2]]; w.sf = G.surf(p[0], p[2]); } });
+  for (const t of C.tracks) { let v = 0, n = 0; for (const w of t.wheels) if (w.N) { v += w.sv * w.R; n++; } t.at += (n ? v / n : 0) * dt; } }
+const landRow = s => chassisOf(s).wheels.flatMap(w => [w.N ? Math.round((w.c || 0) * 100) : -1, Math.round((w.a || 0) * 100), Math.round((w.sv || 0) * 10)]);
 /* Set a vehicle down on its wheels */
 function landPlace(s, x, z, heading) { const h = heading === undefined ? Math.atan2(s.R[2], s.R[8]) : heading; s.q = [0, Math.sin(h / 2), 0, Math.cos(h / 2)]; IW.qmat(s.q, s.R); s.vel = [0, 0, 0]; s.w = [0, 0, 0]; s.pos = [x, 0, z]; const C = chassisOf(s), G = s.world.land; let y = -1e9; for (const w of C.wheels) { w.pc = null; w.sx = w.sy = w.a = 0; const p = s.toWorld(w.x, w.y - w.h, w.z); y = Math.max(y, G.h(p[0], p[2]) + w.R - p[1]); } for (const b of C.skin) { const p = s.toWorld(b.x, b.y, b.z); y = Math.max(y, G.h(p[0], p[2]) + .5 - p[1]); } s.pos[1] = y + .02; s.thr = 0; }
 
@@ -115,6 +120,6 @@ function landReport(blocks, r) {
   { const Q = L.slice().sort((a, b) => a.z - b.z); if (Q.some((w, i) => Q.slice(i + 1).some(q => q.x === w.x && q.y === w.y && q.z - w.z < q.R + w.R - .03))) W.push('Two wheels are too close and touch each other.'); }
   let y0 = 99; for (const b of blocks) if (!(b.t >= 152 && b.t < 157)) y0 = Math.min(y0, b.y - .5); out.clear = y0 - low; if (out.clear < .05) W.push('The hull is lower than the wheels. Move the wheels down, or raise the suspension height.'); return out;
 }
-Object.assign(IW, { SURF, TestField, findChassis, landForces, landPlace, landReport, linePull, isWheel, isTrackWheel: isTrack, canTrack, landBase: BASE, chassisOf });
+Object.assign(IW, { SURF, TestField, findChassis, landForces, landPlace, landShow, landRow, landReport, linePull, isWheel, isTrackWheel: isTrack, canTrack, landBase: BASE, chassisOf });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

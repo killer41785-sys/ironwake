@@ -1,5 +1,5 @@
 // What sank you, without graphics: node tests/killer.cjs
-for (const f of ['sim', 'designs', 'survival', 'room']) require('../js/' + f + '.js');
+for (const f of ['sim', 'bombs', 'land', 'air', 'fleet', 'designs', 'survival', 'room']) require('../js/' + f + '.js');
 globalThis.THREE = { Vector3: class {}, Quaternion: class {} }; Object.assign(globalThis.IW, { num: n => String(Math.round(n)), esc: s => s }); require('../js/replay.js');
 const IW = globalThis.IW, V = process.argv.includes('-v'); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + (x !== '' ? '  (' + x + ')' : '')); };
 const meet = (foe, mine, dist = 700) => { const W = new IW.World({ sea: .3 }), me = W.add(IW.stock(mine), { team: 0, player: true }), e = W.add(IW.stock(foe), { team: 1, x: 0, z: dist, heading: Math.PI / 2 }); me.gunnery = () => {}; me.tubes = () => {}; return { W, me, e }; };
