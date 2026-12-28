@@ -53,7 +53,7 @@ dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin:0}dt
 #log{position:absolute;left:12px;top:12px;display:grid;gap:3px;justify-items:start;max-width:340px}#log span{background:#14191acc;color:#fff;padding:3px 9px;border-radius:3px;font-size:14px}
 #bkeys,#lkeys,#akeys{position:absolute;left:0;right:0;margin:auto;width:max-content;top:66px;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000;font-size:13px;text-align:center;max-width:calc(100% - 540px)}
 #items small{color:var(--mid);font-weight:600;font-variant-numeric:tabular-nums}#items .on small{color:#fff}
-.lv,[data-tool=repair]{display:none}.refit .lv,.refit [data-tool=repair]{display:inline-block}.refit #bHangar,.refit #bNew,.refit #bSave,.refit #bLaunch,.refit #bSurv,.refit #bCoop,.refit #bUndo,.refit #bRedo,.refit #name,.refit .ck{display:none}#mHave{font-size:18px;margin-right:6px;font-variant-numeric:tabular-nums}
+.lv,[data-tool=repair]{display:none}.refit .lv,.refit [data-tool=repair]{display:inline-block}.refit #bHangar,.refit #bLoad,.refit #bNew,.refit #bSave,.refit #bLaunch,.refit #bSurv,.refit #bCoop,.refit #bUndo,.refit #bRedo,.refit #name,.refit .ck{display:none}#mHave{font-size:18px;margin-right:6px;font-variant-numeric:tabular-nums}
 #hud.b #cross,#hud.b #me,#hud.b #gunsbar,#hud.b #foes,#hud.b #radar,#hud.b #bkeys,#hud.b #akeys,#hud.b #nose,#hud.b #drop,#hud.b #lmarks,#hud.b #mats{display:none}#hud.b #log{left:236px;top:122px}
 #compass{position:absolute;top:8px;left:0;right:0;margin:auto;width:min(520px,calc(100% - 640px));min-width:260px;aspect-ratio:1040/100;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000a)}#hud.b #compass{display:none}.stg.red{color:var(--red)!important;font-weight:700}#lmarks .ch{font-weight:700;font-size:15px}
 @media(max-width:1020px){.surv #gunsbar{top:128px!important}}
@@ -62,7 +62,7 @@ dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin:0}dt
 .refit #bHelp{display:none}.surv #toast{top:134px}#hud.b #log{top:176px!important}
 .so{display:none}.surv .so{display:inline}
 #log .got{background:#7a4d05}
-@media(max-width:1020px){#yard{grid-template-columns:172px minmax(0,1fr) 214px;gap:6px}#name{width:150px}#items img{width:46px;height:46px}#hint{display:none}#bkeys,#lkeys,#akeys{display:none}#me{width:230px}#gunsbar{max-width:none;bottom:auto;top:66px;left:12px;right:260px;transform:none;justify-content:flex-start}#log{top:auto;bottom:250px}#foes{width:190px}#radar{width:130px;height:130px}}
+@media(max-width:1360px){header{gap:6px}#name{width:130px}header h1{margin-right:2px}header button{padding-left:9px;padding-right:9px}}@media(max-width:1020px){#yard{grid-template-columns:172px minmax(0,1fr) 214px;gap:6px}#name{width:150px}#items img{width:46px;height:46px}#hint{display:none}#bkeys,#lkeys,#akeys{display:none}#me{width:230px}#gunsbar{max-width:none;bottom:auto;top:66px;left:12px;right:260px;transform:none;justify-content:flex-start}#log{top:auto;bottom:250px}#foes{width:190px}#radar{width:130px;height:130px}}
 @media(max-width:640px){#yard{grid-template:auto minmax(0,1fr) minmax(0,190px) auto/minmax(0,1fr) minmax(0,1fr);gap:4px}#pal{grid-row:3;margin:0 0 0 4px}#info{grid-row:3;grid-column:2;margin:0 4px 0 0}footer{display:none}#desc{display:none}header h1{font-size:20px}#name{width:120px}#gunsbar{right:12px;top:150px}#me{width:200px;font-size:13px}#radar{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 

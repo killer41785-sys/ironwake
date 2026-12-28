@@ -1,14 +1,14 @@
 {
- "version": "1.51",
+ "version": "1.52",
  "app": 1,
  "files": {
   "index.html": [
-   7018,
-   "06956aaefd95d2b3cecbc45e39f2361e6a40876226bbe3a86d4ff794b47fab45"
+   7121,
+   "1cd42a6650f9243f057ab1f21a23181923351c28e5d0fd3dac5642ce4fff8998"
   ],
   "js/air.js": [
-   17342,
-   "4a77a7717c9a3fd926f08b05c75d6a9068df6f00bf9c23bc3f5f90846fad686c"
+   17944,
+   "a5e6353bc9fbe80a23099059e29194feef80a38322cfc1e2ba72613c87955d85"
   ],
   "js/airview.js": [
    9553,
@@ -39,8 +39,8 @@
    "ac7f46efb784222c50b07caf0e186bf4c14bd220f0b3abfea29a9dcc9050e8a0"
   ],
   "js/designs.js": [
-   64208,
-   "060f21a6dab7a14c16eea4faa613e13623945d26060f3bd12a96d4f9c23c3369"
+   64502,
+   "7c0356be232f6e0a12cc1b55a1a092a89c0a3ac29d347bba74332421cdf4a142"
   ],
   "js/fleet.js": [
    12006,
@@ -67,16 +67,16 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   45028,
-   "e5cd688c888c72e930befaff099fdbf8fe78681b6b3245ab9dce7327b4b3a6b6"
+   46350,
+   "3bfb2c2b12375bf6bcf0d5ac36834d4a92d4a621792059ee37b90e38c333aca3"
   ],
   "js/misshop.js": [
    9692,
    "84781221d40fe5d02bc611cbc217825c88fbb82929343171b31cba11afe96b80"
   ],
   "js/peer.js": [
-   7951,
-   "0ea5c956cd8f01586abeb73071fc3de66b80372f1f66c473c0d4648696f0e9d1"
+   10254,
+   "6956911dcbc10c358009be4b3b74eab0107e86f1ba354d9ef2e32080e8dc78cc"
   ],
   "js/render.js": [
    70518,
@@ -91,28 +91,28 @@
    "e463bf25b440a3c3b49681073d6a242eeec742e25d70b06e5a02f731aa021a09"
   ],
   "js/sim.js": [
-   204863,
-   "1bae029eae784ca7c7711032d3950ed5905881ffd95d706df8fe6b16c6121678"
+   207431,
+   "a3ca8f55434bf5fe0c2b192e7de608f0875092efd480bd721550bc27f94be83f"
   ],
   "js/survival.js": [
    48254,
    "0f38c33b801ef2a5adb88a4f11b6faa2967aa3ad136d62bb35635325d4ee40b6"
   ],
   "js/warnings.js": [
-   9887,
-   "eca574ad69b74d12e6b08031fe4b42a95518bbdccc1d887ee6d96b164f60a91c"
+   10580,
+   "43dfea1c7e5dfc993ba7d7c936ad30cb05070966a42304b95f845191f0d179b1"
   ],
   "js/workshop.js": [
    27465,
    "4f15a98ed700b4bbc6f665e67f6078d55301df094863ce2c6d418eecf61a8da6"
   ],
   "js/yard.js": [
-   95443,
-   "c410147a11fcb7c655dfea9bcc78200beea623c6c386099acbfc812abbc60e73"
+   98256,
+   "cbc3b75dd914cbfd64aff6989f394c99f1e5d188486c54aa40e155427f10cc0f"
   ],
   "style.css": [
-   23948,
-   "914ed4cdb6710cf85f132aa4f60fb98960a945fce7f4549c09aa373ae3e80e66"
+   24097,
+   "7af5f88fd6b07815a5957f519012489c7b7ff8d4b4d8ddf749d96b1654cc6be1"
   ],
   "vendor/OFL.txt": [
    4488,
