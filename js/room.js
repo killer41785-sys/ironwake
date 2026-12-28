@@ -111,7 +111,7 @@ class Room {
       det: [s.det.power, s.det.gunsWith, r2(s.det.lockTime)], w: s.comps.map(c => Math.round(c.water)), am: Math.round(s.ammo), fu: Math.round(s.fuel), ch: Math.round(s.charge / 1e4), fi: s.fired || 0, hi: s.hits || 0, fr: s.free, pw: s.pwr ? [s.pwr.max, s.pwr.run, s.pwr.fill, s.pwr.gun].map(v => Math.round(v / 1e4)) : 0, sv: V ? [V.mats, V.beaten, V.got, V.level, V.kills, V.bosses, V.chart ? 1 : 0, V.course ? r2(V.course.x) : null] : 0 };
   }
   judge() {
-    const W = this.W, mine = W.ships.filter(s => s.own), foes = W.ships.filter(s => s.team), lose = !mine.some(s => !s.dead), win = !this.sv && foes.length && foes.every(s => s.dead); if (!win && !lose) { this.wait = 0; return; } if ((this.wait += DT) > 6) this.finish(win ? 'win' : 'lose');
+    const W = this.W, mine = W.ships.filter(s => s.own), foes = W.ships.filter(s => s.team), lose = !mine.some(s => !s.dead), win = !this.sv && foes.length && foes.every(s => s.dead); if (!win && !lose) { this.wait = 0; return; } if ((this.wait += DT) > 6 && !(lose && mine.some(s => s.how && s.how.kind && W.time - s.how.t < 13)) /* time for the replay of what sank them */) this.finish(win ? 'win' : 'lose');
   }
   finish(how) {
     const W = this.W; if (!W) return; const foes = W.ships.filter(s => s.team), V = this.sv; this.send(); this.all({ t: 'over', how, mode: this.set.mode, secs: Math.round(W.time), beaten: V ? V.beaten : foes.filter(s => s.dead).length, foes: foes.length, got: V ? V.got : 0, level: V ? V.level : 0, P: [...this.P.values()].filter(p => p.ship).map(p => ({ n: p.name, ship: p.ship.name, fired: p.ship.fired || 0, hits: p.ship.hits || 0, hull: Math.round(p.ship.nAlive / p.ship.n0 * 100), dead: p.ship.dead ? p.ship.why : '' })) });
