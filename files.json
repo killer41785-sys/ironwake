@@ -1,5 +1,5 @@
 {
- "version": "1.44",
+ "version": "1.45",
  "app": 1,
  "files": {
   "index.html": [
@@ -7,8 +7,8 @@
    "e8bc2169f95e3958122b2a2b3c922513b610b5253c7864c05cdc31c4545ba35e"
   ],
   "js/battle.js": [
-   67910,
-   "c535fe9ccc45610e2d1b0c5a7a8e87178db2f0b6c2e33f6379d1b779e85f0bd1"
+   68380,
+   "0ba5dacfb531b1d1ebf3c87b74746d5233e75cb8d3b9ad953065311f87295aa9"
   ],
   "js/control.js": [
    6918,
@@ -19,8 +19,8 @@
    "8f1d21ce8b6fc969cfb273fe77ac32a63a8eaa2a4ddf65250e402d8e7948d8a2"
   ],
   "js/designs.js": [
-   41058,
-   "534bb24a7e1603b103fe81725f846caa7aed7f1ebac475585b3299be6c5bcf37"
+   58752,
+   "8b41494c42a01bb58155cef95c81e357ae9fde061da60c19095429601fd471e5"
   ],
   "js/hitcam.js": [
    8491,
@@ -31,32 +31,32 @@
    "6bad99c29e37bb3cfb7fbf87d7d9e8d820605f2a910a1ea7a06c8be49cb63f03"
   ],
   "js/main.js": [
-   40190,
-   "ba19a1ece753ee83006f7c1cdae00415d5a0f90ad442f3f6c8c3e76f738f3ec5"
+   40618,
+   "eecbeda093f55417635bbe56f415fd224a72d7b45949847b22c405ffbc218b8a"
   ],
   "js/misshop.js": [
    9469,
    "b786783146ae614ee25938a5914b0a95b0002f46d506226015f17a67ff7bb121"
   ],
   "js/peer.js": [
-   7950,
-   "d4e33b94163ad163dad85e59d5687559c3bd5189317bcfde1973bbf20394fdf6"
+   7951,
+   "0ea5c956cd8f01586abeb73071fc3de66b80372f1f66c473c0d4648696f0e9d1"
   ],
   "js/render.js": [
    66773,
    "619cc04156ab8fb46b3b24a90e83c53aa69ab464a81fcbd7744b0e6198e00499"
   ],
   "js/room.js": [
-   20105,
-   "14e8eaada4908bd76236611de5baaa654392cee86313f4bc61333ec2016432a9"
+   20109,
+   "95fc8cd1a64dede17e8b72fd71a44b2d3a85b79d7fe109539441c9c9f569e3d8"
   ],
   "js/sim.js": [
-   185214,
-   "6748f131fe29672772c32be4f1eb60980374cb77a8fff13482f5bf364207be2e"
+   189511,
+   "e0867b4e627ef534f7a4b977f4aaf73871ad1c26c59c55c48f1b7b823173ddf8"
   ],
   "js/survival.js": [
-   37860,
-   "329c1a8e1a53feb454c9005be80a42286d58f76310e60d2a054281e59aaa5a2e"
+   43443,
+   "67a37f2697cea15efb38f5d3c2ddd795965954ea51651e09c06048021aad7b80"
   ],
   "js/workshop.js": [
    27465,

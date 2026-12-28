@@ -3,7 +3,7 @@
    To the players: lobby, full (the whole world, when they come in), s (20 times a second: where ships are, what happened, new and lost shells), me (10 times a second: their own guns, locks and stores), sv (answer to building at sea), over. */
 (function (G) {
 'use strict';
-const IW = G.IW, { World, Ship, clamp } = IW, DT = 1 / 60, MAXP = 4, MAXFOE = 8, MAXCODE = 220000, MAXB = 12000;
+const IW = G.IW, { World, Ship, clamp } = IW, DT = 1 / 60, MAXP = 4, MAXFOE = 8, MAXCODE = 300000, MAXB = 40000;
 const STATES = ['idle', 'ready', 'loading', 'spin', 'turning', 'range', 'arc', 'masked', 'hot', 'empty', 'dead', 'wait', 'power', 'pd', 'guard'];
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, r4 = v => Math.round(v * 1e4) / 1e4, fin = (v, a, b, d = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;
 const clean = (s, n) => String(s === undefined || s === null ? '' : s).replace(/[\u0000-\u001f\u007f<>&"]/g, '').trim().slice(0, n);
@@ -43,8 +43,8 @@ class Room {
   }
   atSea(p, s, m) { // building, mending and making stores in survival
     const V = this.sv, set = new Set((Array.isArray(m.i) ? m.i : []).slice(0, 4000).filter(i => Number.isInteger(i) && i >= 0 && i < s.b.length)); let r = null; this.drain();
-    if (m.op === 'build' && typeof m.d === 'string' && m.d.length < 60000) { let L; try { L = IW.unpack(m.d).blocks; } catch (e) { r = { no: 'That did not arrive in one piece.' }; } if (L) r = s.b.length + L.length > MAXB ? { no: 'The ship is too big for co-op.' } : V.build(L.map(b => ({ ...b, y: b.y - (fin(m.k, 0, IW.GY - 1) | 0) })), s); }
-    else if (m.op === 'tune' && typeof m.d === 'string' && m.d.length < 60000) { let L; try { L = IW.unpack(m.d).blocks; } catch (e) { r = { no: 'That did not arrive in one piece.' }; } if (L) r = V.tune(L, s); }
+    if (m.op === 'build' && typeof m.d === 'string' && m.d.length < MAXCODE) { let L; try { L = IW.unpack(m.d).blocks; } catch (e) { r = { no: 'That did not arrive in one piece.' }; } if (L) r = s.b.length + L.length > MAXB ? { no: 'The ship is too big for co-op.' } : V.build(L.map(b => ({ ...b, y: b.y - (fin(m.k, 0, IW.GY - 1) | 0) })), s); }
+    else if (m.op === 'tune' && typeof m.d === 'string' && m.d.length < MAXCODE) { let L; try { L = IW.unpack(m.d).blocks; } catch (e) { r = { no: 'That did not arrive in one piece.' }; } if (L) r = V.tune(L, s); }
     else if (m.op === 'swap') { const q = readShip(m.d); r = q.no ? q : V.swap(q.d, s); if (!r.no) this.note(s, true); }
     else if (m.op === 'scrap') r = V.scrap(set, s); else if (m.op === 'patch') r = V.patch(set, s); else if (m.op === 'mend') r = V.mendAll(s); else if (m.op === 'ammo' || m.op === 'fuel') r = V.make(m.op, 1, s);
     else if (m.op === 'call') r = V.call(s); else if (m.op === 'chart') r = V.useChart(); else if (m.op === 'dye') { const c = fin(m.c, 0, IW.PAINTS.length - 1) | 0, L = [...set].filter(i => s.b[i].alive); for (const i of L) s.b[i].c = c; this.ev.push({ k: 'dye', ship$: s.id, L, c }); return; }

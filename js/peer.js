@@ -1,13 +1,13 @@
 /* Co-op connections, computer to computer (WebRTC). The host's computer runs the game; the server only introduces the players by code (server/rooms.cjs), and Google's public STUN server tells each computer its own address.
    Host and Guest look the same to js/coop.js: send(message), close(), onmsg(message), onclose(why). */
 {
-const IW = globalThis.IW, ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }, PART = 16000, MOST = 4e6, ROOMS = () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ironwake-coop');
+const IW = globalThis.IW, ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }, PART = 16000, MOST = 9e6, ROOMS = () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ironwake-coop');
 // wait until this computer knows its own addresses, so one message says everything
 const ready = pc => new Promise(r => { const f = () => { clearTimeout(t); r(pc.localDescription.sdp); }, t = setTimeout(f, 3000); if (pc.iceGatheringState === 'complete') return f(); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') f(); }); });
 class Line { // one connection. Long messages go in parts. What a stranger sends can never become part of the page: < > & are taken out before it is read
   constructor(pc, onmsg, onclose) { Object.assign(this, { pc, onmsg, onclose, ch: null, buf: '', up: false, gone: false }); let t; pc.onconnectionstatechange = () => { clearTimeout(t); const s = pc.connectionState; if (s === 'failed' || s === 'closed') this.end(); else if (s === 'disconnected') t = setTimeout(() => this.end(), 5000); }; }
   use(ch) { this.ch = ch; ch.onopen = () => { this.up = true; this.onopen && this.onopen(); }; ch.onclose = () => this.end(); ch.onmessage = e => { const d = e.data; if (typeof d !== 'string' || this.buf.length > MOST) return this.end(); this.buf += d.slice(1); if (d[0] === '+') return; const t = this.buf.replace(/[<>&]|\\u00(3c|3e|26)/gi, ''); this.buf = ''; let m; try { m = JSON.parse(t); } catch (x) { return; } if (m && typeof m === 'object') this.onmsg(m); }; }
-  text(t) { const c = this.ch; if (!c || c.readyState !== 'open') return; if (c.bufferedAmount > 8e6) return this.end(); if (c.bufferedAmount > 3e5 && t.startsWith('{"t":"me"')) return; try { for (let i = 0; i < t.length; i += PART) c.send((i + PART < t.length ? '+' : '.') + t.slice(i, i + PART)); } catch (e) { this.end(); } }
+  text(t) { const c = this.ch; if (!c || c.readyState !== 'open') return; if (c.bufferedAmount > 12e6) return this.end(); if (c.bufferedAmount > 3e5 && t.startsWith('{"t":"me"')) return; try { for (let i = 0; i < t.length; i += PART) c.send((i + PART < t.length ? '+' : '.') + t.slice(i, i + PART)); } catch (e) { this.end(); } }
   end() { if (this.gone) return; this.gone = true; this.up = false; try { this.pc.close(); } catch (e) {} this.onclose(); }
 }
 class Host {
