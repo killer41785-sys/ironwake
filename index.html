@@ -21,21 +21,22 @@
     <span class="grp"><button id="bUndo">Undo</button><button id="bRedo">Redo</button></span>
     <button id="bMirror" aria-pressed="true">Mirror</button>
     <span class="sp"></span>
-    <b id="mHave" class="lv"></b><button id="bAmmo" class="lv"></button><button id="bFuel" class="lv"></button><button id="bMend" class="lv">Repair all</button><button id="bBack" class="lv go">Back to the guns (B)</button><button id="bCtl">Fire control</button><button id="bHelp">Help</button><button id="bSurv">Survival</button><button id="bCoop">Co-op</button><button id="bLaunch" class="go">Launch</button>
+    <b id="mHave" class="lv"></b><button id="bAmmo" class="lv"></button><button id="bFuel" class="lv"></button><button id="bMend" class="lv">Repair all</button><button id="bSwap" class="lv" title="Trade this ship in for one of your saved ones">Change ship</button><button id="bBack" class="lv go">Back (B)</button><button id="bCtl">Fire control</button><button id="bHelp">Help</button><button id="bSurv">Survival</button><button id="bCoop">Co-op</button><button id="bLaunch" class="go">Launch</button>
   </header>
   <aside id="pal"><nav id="tabs" role="tablist"></nav><div id="items"></div><p id="desc"></p></aside>
   <aside id="info"><div id="gun"></div><div id="stats"></div></aside>
-  <footer><label>Cut away above deck <input type="range" id="cut" min="0" max="25" value="25"><output id="cuto">off</output></label><label class="ck"><input type="checkbox" id="wl"> Waterline</label><label class="ck" title="Show where one block ends and the next begins"><input type="checkbox" id="bl"> Block lines</label><span class="grp" id="axes" role="group" aria-label="Directions a drag may go"><b>Drag</b><button data-ax="any" title="Drags may go every way">Any</button><button data-ax="2" title="Drags go along the ship. Choose two to fill both ways">Length</button><button data-ax="0" title="Drags go across the ship. Choose two to fill both ways">Width</button><button data-ax="1" title="Drags go up and down. Choose two to fill both ways">Height</button></span><span id="hint"></span></footer>
+  <footer><label>Cut away above deck <input type="range" id="cut" min="0" max="39" value="39"><output id="cuto">off</output></label><label class="ck"><input type="checkbox" id="wl"> Waterline</label><label class="ck" title="Show where one block ends and the next begins"><input type="checkbox" id="bl"> Block lines</label><span class="grp" id="axes" role="group" aria-label="Directions a drag may go"><b>Drag</b><button data-ax="any" title="Drags may go every way">Any</button><button data-ax="2" title="Drags go along the ship. Choose two to fill both ways">Length</button><button data-ax="0" title="Drags go across the ship. Choose two to fill both ways">Width</button><button data-ax="1" title="Drags go up and down. Choose two to fill both ways">Height</button></span><span id="hint"></span></footer>
 </main>
 
 <section id="hud" hidden>
   <div id="scope" hidden><canvas id="scv"></canvas><p id="sinfo"></p></div><canvas id="compass" width="1040" height="100" aria-label="Compass"></canvas><div id="cross"><i></i><span id="rng"></span></div><div id="marks"></div><div id="lmarks"></div><div id="mats" class="pl" hidden></div>
-  <div id="me" class="pl"><strong id="mName"></strong><div class="row"><span id="mSpd"></span><span id="mHdg"></span></div><div id="tele"></div><canvas id="prof" width="560" height="190"></canvas><div class="row"><span id="mDmg"></span><span id="mWat"></span></div><div class="row" id="mPow" hidden></div></div>
+  <div id="me" class="pl"><strong id="mName"></strong><div class="row"><span id="mSpd"></span><span id="mHdg"></span></div><div id="tele"></div><canvas id="prof" width="560" height="190"></canvas><div class="row"><span id="mDmg"></span><span id="mWat"></span></div><div class="row" id="mPow" hidden></div><div id="mNav" hidden></div></div>
   <div id="gunsbar"></div>
   <div id="foes" class="pl"></div>
   <canvas id="radar" width="300" height="300"></canvas>
   <div id="log" aria-live="polite"></div>
-  <div id="bkeys">W S engine &nbsp; A D rudder &nbsp; Mouse aim &nbsp; Click fire &nbsp; Shift scope, wheel zooms it &nbsp; 1 to 9 gun numbers, 0 all &nbsp; T lock on &nbsp; X let go &nbsp; G crew aims &nbsp; E missile &nbsp; Q torpedo &nbsp; L laser &nbsp; H hit camera &nbsp; C fire control &nbsp; <span class="so">B build &nbsp; R make ammo &nbsp; F make fuel &nbsp; M sea chart &nbsp;</span> Esc menu</div>
+  <p id="cineh">W A S D fly &nbsp; E Q up and down &nbsp; Shift faster &nbsp; Wheel sets the speed &nbsp; Tab back to your ship. The crew fights on.</p>
+  <div id="bkeys">W S engine &nbsp; A D rudder &nbsp; Mouse aim &nbsp; Click fire &nbsp; Shift scope, wheel zooms it &nbsp; 1 to 9 gun numbers, 0 all &nbsp; T lock on &nbsp; X let go &nbsp; G crew aims &nbsp; E missile &nbsp; Q torpedo &nbsp; L laser &nbsp; H hit camera &nbsp; N manoeuvre computer &nbsp; Tab free camera &nbsp; C fire control &nbsp; <span class="so">B build &nbsp; R make ammo &nbsp; F make fuel &nbsp; M sea chart &nbsp;</span> Esc menu</div>
 </section>
 
 <div id="modal" hidden><div id="card" role="dialog" aria-modal="true"></div></div>

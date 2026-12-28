@@ -5,9 +5,9 @@ const wrap = IW.wrap, lerp = (a, b, f) => a + (b - a) * f;
 class FarSurvival { // the team's materials and what floats about. Building goes to the host as a wish
   constructor(W) { Object.assign(this, { W, me: null, mats: 0, beaten: 0, got: 0, level: 1, kills: 0, bosses: 0, chart: false, course: null, loot: [], crew: [] }); }
   ask(op, o) { this.W.net.send({ t: 'sv', op, ...o }); return { wait: true }; }
-  build(L) { return this.ask('build', { d: IW.pack({ name: 'x', blocks: L }) }); } scrap(s) { return this.ask('scrap', { i: [...s] }); } patch(s) { return this.ask('patch', { i: [...s] }); } mendAll() { return this.ask('mend'); } make(what) { return this.ask(what); } useChart() { return this.ask('chart'); } boss() { return this.W.ships.find(s => s.boss && !s.dead) || null; } get last_() { return this.level >= IW.STAGES; } dye(s, c) { this.ask('dye', { i: [...s], c }); }
+  build(L) { const k = Math.max(0, -Math.min(...L.map(b => b.y))); return this.ask('build', { k, d: IW.pack({ name: 'x', blocks: L.map(b => ({ ...b, y: b.y + k })) }) }); } tune(L) { return this.ask('tune', { d: IW.pack({ name: 'x', blocks: L }) }); } swap(d) { return this.ask('swap', { d: IW.pack(d) }); } calm() { return 0; } scrap(s) { return this.ask('scrap', { i: [...s] }); } patch(s) { return this.ask('patch', { i: [...s] }); } mendAll() { return this.ask('mend'); } make(what) { return this.ask(what); } useChart() { return this.ask('chart'); } boss() { return this.W.ships.find(s => s.boss && !s.dead) || null; } get last_() { return this.level >= IW.STAGES; } dye(s, c) { this.ask('dye', { i: [...s], c }); }
 }
-for (const k of ['cap', 'bill', 'lost']) FarSurvival.prototype[k] = IW.Survival.prototype[k];
+for (const k of ['cap', 'bill', 'lost', 'swapCost']) FarSurvival.prototype[k] = IW.Survival.prototype[k];
 class FarWorld extends World {
   constructor(net, m) { super({ sea: m.sea }); this.net = net; this.remote = true; this.time = m.time; this.gap = m.time - performance.now() / 1000; this.q = []; this.mine = m.me; this.names = new Map(m.who); this.by = new Map(); this.survival = m.mode === 'survival' ? new FarSurvival(this) : null; for (const S of m.S) this.put(S); this.addShells(m.sh); if (m.loot) this.setLoot(m.loot); }
   step() {}
@@ -78,7 +78,7 @@ class Net {
     if (m.t === 'sv' && this.W) { F.built(m.op, m.r, true); return; }
     if (m.t === 'over') { const me = this.W; this.W = null; if (me) { F.stop(); IW.yard.show(true); } this.result(m); }
   }
-  input(c, o) { const n = performance.now(); if (n - this.last < 48 && c.fire === this.fired && (c.launch || 0) === this.ln) return; this.last = n; this.fired = c.fire; this.ln = c.launch || 0; const t = o.tgt, a = c.aim; this.send({ t: 'i', th: Math.round(c.throttle * 100) / 100, ru: c.rudder, f: c.fire ? 1 : 0, c: o.crew ? 1 : 0, h: o.hand ? 1 : 0, g: c.group, ln: c.launch || 0, lz: c.laser ? 1 : 0, tg: t ? t.id : 0, a: a ? a.map((v, i) => Math.round((t ? v - t.pos[i] : v) * 100) / 100) : null }); }
+  input(c, o) { const n = performance.now(); if (n - this.last < 48 && c.fire === this.fired && (c.launch || 0) === this.ln) return; this.last = n; this.fired = c.fire; this.ln = c.launch || 0; const t = o.tgt, a = c.aim; this.send({ t: 'i', th: Math.round(c.throttle * 100) / 100, ru: c.rudder, f: c.fire ? 1 : 0, c: o.crew ? 1 : 0, h: o.hand ? 1 : 0, g: c.group, ln: c.launch || 0, lz: c.laser ? 1 : 0, nv: c.nav ? 1 : 0, tg: t ? t.id : 0, a: a ? a.map((v, i) => Math.round((t ? v - t.pos[i] : v) * 100) / 100) : null }); }
   save(shut) { this.shut = !!shut; this.send({ t: 'save' }); } // the host's computer has the game, so only the host can keep it
   kept() { try { const o = JSON.parse(localStorage.getItem('ironwake.coop')); return o && o.v === 1 && Array.isArray(o.crew) && o.crew.length ? o : null; } catch (e) { return null; } }
   /* ---------- screens ---------- */

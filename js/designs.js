@@ -6,7 +6,7 @@ class Kit {
   constructor() { this.m = new Map(); }
   key(x, y, z) { return x + ',' + y + ',' + z; }
   get(x, y, z) { return this.m.get(this.key(x, y, z)); }
-  set(x, y, z, t, r = 0, o) { if (!inGrid(x, y, z)) return; const k = T[t]; const b = { t: k.id, x, y, z, r, c: 0, ...o }; if (k.id === 20) { b.cal = b.cal || 120; b.ch = b.ch || 1; b.sh = b.sh || 0; } if (k.id === 62) b.ms = IW.misSpec(b.ms); this.m.set(this.key(x, y, z), b); }
+  set(x, y, z, t, r = 0, o) { if (Math.abs(x) > 15 || y < 0 || y > 25 || Math.abs(z) > 45) return; /* the size the building area had when these ships were drawn: some of them count on it */ const k = T[t]; const b = { t: k.id, x, y, z, r, c: 0, ...o }; if (k.id === 20) { b.cal = b.cal || 120; b.ch = b.ch || 1; b.sh = b.sh || 0; } if (k.id === 62) b.ms = IW.misSpec(b.ms); this.m.set(this.key(x, y, z), b); }
   del(x, y, z) { this.m.delete(this.key(x, y, z)); }
   fill(x0, x1, y0, y1, z0, z1, t, r, o) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) this.set(x, y, z, t, r, o); }
   design(name) { return { name, blocks: [...this.m.values()] }; }
@@ -66,7 +66,7 @@ const KITS = {
 const { DIRS, WEDGES, PORTS } = IW;
 function turnBlocks(L, q) { // a quarter turn to port, q times, around 0, 0
   q &= 3; if (!q) return L.map(b => ({ ...b })); const d = i => i < 4 ? (i + q) & 3 : i, P = DIRS[d(1)], F = DIRS[d(0)];
-  return L.map(b => { const t = T[b.t], r = b.r || 0; return { ...b, x: b.x * P[0] + b.z * F[0], z: b.x * P[2] + b.z * F[2], r: t.port ? Math.max(0, PORTS[b.t].indexOf(DIRS.reduce((m, _, i) => m | (IW.openOf(b) >> i & 1) << d(i), 0))) : t.wedge ? wedgeRot(d(WEDGES[r][0]), d(WEDGES[r][1])) : t.rots === 4 || t.rots === 5 && r < 4 ? (r + q) & 3 : r }; }); }
+  return L.map(b => { const t = T[b.t], r = b.r || 0; return { ...b, x: b.x * P[0] + b.z * F[0], z: b.x * P[2] + b.z * F[2], r: t.port ? Math.max(0, PORTS[b.t].indexOf(DIRS.reduce((m, _, i) => m | (IW.openOf(b) >> i & 1) << d(i), 0))) : t.len ? (t.wedge ? IW.LONGW.findIndex(w => w[0] === d(IW.LONGW[r][0]) && w[1] === d(IW.LONGW[r][1])) : d(r)) : t.wedge ? wedgeRot(d(WEDGES[r][0]), d(WEDGES[r][1])) : t.rots === 4 || t.rots === 5 && r < 4 ? (r + q) & 3 : r }; }); }
 function cutTurret(blocks, rep, ti) { // -> {blocks, ids: which of the ship's blocks they were, below: gun parts under the deck that stay behind}
   const t = rep.turrets[ti], ring = blocks[t.ring], ids = [t.ring, ...t.members], g = rep.guns.find(q => q.grp === ti), below = g ? g.cluster.parts.filter(i => blocks[i].grp !== ti && i !== t.ring).length : 0;
   const L = ids.map(i => { const b = blocks[i], o = { t: b.t, x: b.x - ring.x, y: b.y - ring.y, z: b.z - ring.z, r: b.r || 0, c: b.c || 0 }; if (b.t === 20) Object.assign(o, { cal: b.cal, ch: b.ch, sh: b.sh }, b.mag ? { mag: b.mag } : {}, b.nb ? { nb: b.nb } : {}); if (b.t === 62) o.ms = b.ms; if (b.num) o.num = b.num; if (b.td) o.td = b.td; return o; });
