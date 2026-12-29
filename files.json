@@ -1,10 +1,10 @@
 {
- "version": "1.54",
+ "version": "1.55",
  "app": 1,
  "files": {
   "index.html": [
-   7317,
-   "031e6cdbc11204324c439aa9e24805037e4bc5822f27a87586b32e59f2ac10b9"
+   7471,
+   "9e38feb98fed9d46fd0076de88f2d1975c2027f7e0c553e8004baa1de0db2acb"
   ],
   "js/air.js": [
    18873,
@@ -67,12 +67,16 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   50149,
-   "a33e797e2c3abecb144cf371d24b87d6558750261b3a05b721a467be54727d50"
+   50711,
+   "60fc5e2d7fa888939cf64943472708b130a073de1f601d34010790079a2dfe80"
   ],
   "js/misshop.js": [
    9692,
    "84781221d40fe5d02bc611cbc217825c88fbb82929343171b31cba11afe96b80"
+  ],
+  "js/panels.js": [
+   3831,
+   "c8e8da0a01b4f9322b519da9a9073e15a2240f82b63b5693163d05497c080805"
   ],
   "js/peer.js": [
    10360,
@@ -91,12 +95,12 @@
    "91b61409d7780b1438e1f186e35fc414e2ab4cea30fe386ca55329612fac2394"
   ],
   "js/sim.js": [
-   223651,
-   "df139dd9f467046b5b475f382dee2f65126f4707f65606683dcd06bc734689aa"
+   226429,
+   "6f52e27dab2885d81428339f11fb78df53418aecc99cfb2c504da0626cda5c5f"
   ],
   "js/survival.js": [
-   51145,
-   "c3aaae207dab382ac6043946508e8d32442bf6a00c9c05f2740d83e13723ab62"
+   51296,
+   "c361f679e5ccb39cd635beed305b2db0cd48357132707e5959595e33ee94b4db"
   ],
   "js/warnings.js": [
    10760,
@@ -107,12 +111,12 @@
    "4f15a98ed700b4bbc6f665e67f6078d55301df094863ce2c6d418eecf61a8da6"
   ],
   "js/yard.js": [
-   105765,
-   "96290d671f7ea6499ddb3fc0c568eb90c21b6d0efa44702426e83e2acec3b01f"
+   108296,
+   "33ce5a9d4700ab9782dd8f864e75e8052c0c29efe3625e2d21a08fccbaef681a"
   ],
   "style.css": [
-   25083,
-   "81221965c56f7f2145df2500875bd9fe96c0b3fd7364c96e91e8dacfe82374c4"
+   26412,
+   "893436b7299dd240c5f5f5d3f50ede837f0eb1121b25d57ce7b88ddcf8989a25"
   ],
   "vendor/OFL.txt": [
    4488,

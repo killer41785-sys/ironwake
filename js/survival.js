@@ -169,7 +169,7 @@ class Survival {
   /* ---------- building at sea: every change is paid for from the materials ---------- */
   build(list, m = this.me) { // -> {cost} or {no: why not}
     const cost = list.reduce((a, b) => a + valueOf(b), 0); if (m.dead) return { no: 'Your ship is lost.' }; if (cost > this.mats) return { no: 'That needs ' + cost + ' materials. You have ' + this.mats + '.' };
-    const put = m.refit(list); if (!put.length) return { no: 'That would not be attached to the ship.' }; const paid = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= paid; return { cost: paid };
+    const deck = [...IW.keepDeck(m.b, m.grid, list)].map(i => m.b[i]); for (const b of deck) b.fr = 2; const put = m.refit(list); if (!put.length) for (const b of deck) delete b.fr; if (!put.length) return { no: 'That would not be attached to the ship.' }; const paid = put.reduce((a, b) => a + valueOf(b), 0); this.mats -= paid; return { cost: paid };
   }
   scrap(set, m = this.me) { // take blocks off for half of what they are worth
     const L = whole(m, set).filter(i => m.b[i] && m.b[i].alive); if (!L.length || m.dead) return { no: 'Nothing there.' }; const n = m.b.filter(b => b.alive && b.t === 10).length; if (L.filter(i => m.b[i].t === 10).length >= n) return { no: 'The ship needs a command bridge.' };
