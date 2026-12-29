@@ -1,5 +1,5 @@
 {
- "version": "1.63",
+ "version": "1.64",
  "app": 1,
  "files": {
   "index.html": [
@@ -47,8 +47,8 @@
    "add12807cf1acfce1764ea5307766052a92331903c9c13757bd0b2f4b61fffad"
   ],
   "js/designs.js": [
-   69278,
-   "9b5db1db4de464b831dcfa36636ef9e36e1227b4b2902ae961d8e3856ff14931"
+   69292,
+   "4c17f500ece9fbcd70c6c1a4e9114b0d50f9b8b9018e1f5c97f49bba9147f3bb"
   ],
   "js/dock.js": [
    5126,
@@ -91,8 +91,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   55568,
-   "29233e285c3c38b25eaef8ded2981b0da5451b5b224e386d544240b8115afc54"
+   55760,
+   "a2a804a9652a865550d0bc8beb35aae150eb8a024f269f1e754648cec050caa6"
   ],
   "js/misshop.js": [
    9692,
@@ -127,8 +127,8 @@
    "9369222e09ce1999e514d52481919cee72285914100fe097af89fbb8e10b8a96"
   ],
   "js/sim.js": [
-   240601,
-   "5d578ce2a59aac0ccca895df4e9b9dc7cd8fb2cc44680458b0174f94ebb51deb"
+   240747,
+   "3d74aa33019bcdda9f015dd5523ee222a397d50be2d3d401197cba8e5b0fb0fc"
   ],
   "js/start.js": [
    5450,

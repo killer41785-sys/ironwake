@@ -62,8 +62,8 @@ const KITS = {
   eBig: { name: 'Large engine, 8 MW', eng: [4, false, 1] },
   eGen: { name: 'Generator set, 4 MW', eng: [2, false, 1], gen: 1 },
   eTurbo: { name: 'Turbo engine, 12 MW', eng: [4, true, 2] },
-  sPlant: { name: 'Steam plant, 8 MW', eng: [], plant: k => plant(k) },
-  sGen: { name: 'Steam power station, 8 MW', eng: [], plant: k => { plant(k); for (const [x, y, z] of [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]) k.set(x, y, z, 'gen'); k.set(-1, 0, -1, 'batt'); k.set(1, 0, -1, 'batt'); } }
+  sPlant: { name: 'Steam plant, 12 MW', eng: [], plant: k => plant(k) },
+  sGen: { name: 'Steam power station, 12 MW', eng: [], plant: k => { plant(k); for (const [x, y, z] of [[0, 0, -1], [-1, 0, 0], [0, 1, 0], [0, 1, -1]]) k.set(x, y, z, 'gen'); k.set(-1, 0, -1, 'batt'); k.set(1, 0, -1, 'batt'); } }
 };
 /* Turrets the player saved. A turret is its ring and everything that turns with it, kept with the ring at 0, 0, 0 and its first gun forward */
 const { DIRS, WEDGES, PORTS } = IW;
