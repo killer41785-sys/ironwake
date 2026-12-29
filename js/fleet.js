@@ -30,6 +30,7 @@ function bombRun(s, e, l, low, up, d) {
 /* the job it does now: 1 guard, 2 attack, 3 stay. Without a manoeuvre computer the crew decides */
 const jobOf = s => s.nav || craft(s) && s.fc.job && s.nav ? s.fc.job : 0;
 function captain(s, dt) {
+  if (s.task) return s.task(s, dt); // the ships of an encounter have their own errand
   const W = s.world, job = jobOf(s), k = s.ctrl, air = craft(s), L = lead(s), gd = Math.max(1, s.fc.gd) * 50; if (job === 3 ? !s.post : s.post) s.post = job === 3 ? s.pos.slice() : null; s.doing = '';
   if (!air) { if (W.land && !job && !foe(s)) { k.throttle = 0; k.rudder = 0; } if (!job && !(W.survival && !W.remote && L && !foe(s, L, 2500) && !foe(s, s, 2500) && s.team === 0 && !s.own)) return; /* at sea in Survival a crew without orders sails along with you between fights */ const e = job === 1 ? L && foe(s, L, 1500) : job === 2 ? foe(s) : null; if (e) { s.doing = 'Fighting ' + e.name; return; } // the crew steers in a fight
     if (job === 3) { s.doing = 'Holding its place'; return goTo(s, s.post[0], s.post[2], 0, s.radius + 25); } if (!L) return; const [n] = slot(s), h = Math.atan2(L.R[2], L.R[8]), r = gd + s.radius + L.radius; s.doing = 'With ' + L.name; return goTo(s, L.pos[0] + Math.cos(h) * r * n - Math.sin(h) * r * .3, L.pos[2] - Math.sin(h) * r * n - Math.cos(h) * r * .3, Math.max(0, L.fwd || 0), s.radius * .6 + 15); }
@@ -47,5 +48,5 @@ function captain(s, dt) {
 function place(s, x, z, heading) { if (craft(s)) { IW.airPlace(s, x, z, base(s.world, x, z) + Math.max(1, s.fc.alt) * 50, heading); return 'air'; } if (s.world.land) { IW.landPlace(s, x, z, heading); return 'land'; } return 'sea'; }
 /* what a design can do, before it is built: fly, drive, sail */
 const canDo = d => { const B = d.blocks, has = f => B.some(f), rot = has(b => b.t === 160), fly = rot || has(b => b.t === 157 || b.t === 158) && has(b => b.t === 159 || b.t === 162), sail = has(b => b.t === 14 || b.t === 61), drive = has(b => b.t >= 152 && b.t < 156); return { fly, sail, drive: drive && !sail, sea: fly || sail || !drive, land: fly || drive }; };
-Object.assign(IW, { JOBS, captain, craft, place, canDo, heliOf });
+Object.assign(IW, { goTo, steerTo: steer, JOBS, captain, craft, place, canDo, heliOf });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

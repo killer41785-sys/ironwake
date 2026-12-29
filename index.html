@@ -14,7 +14,7 @@
 
 <main id="yard" hidden>
   <header>
-    <h1>Ironwake<small id="ver"></small></h1>
+    <h1><button id="home" title="To the opening screen">Ironwake</button><small id="ver"></small></h1>
     <input id="name" maxlength="40" aria-label="Ship name" autocomplete="off">
     <span class="grp"><button id="bNew" title="Start a new ship">New</button><button id="bSave" title="Save this ship in the hangar (Ctrl S)">Save</button><button id="bLoad" title="Open one of your saved designs">Load</button><button id="bHangar" title="Your saved ships, ready-made ones and ship codes">Hangar</button></span>
     <span class="grp" id="tools" role="group" aria-label="Tool"><button data-tool="place">Build</button><button data-tool="erase">Erase</button><button data-tool="paint">Paint</button><button data-tool="inspect">Inspect</button><button data-tool="repair">Repair</button></span>
@@ -42,6 +42,7 @@
   <div id="bkeys">W S engine &nbsp; A D rudder &nbsp; Mouse aim &nbsp; Click fire &nbsp; Shift scope, wheel zooms it &nbsp; 1 to 9 gun numbers, twice: crew fires it, 0 all &nbsp; T lock on &nbsp; X let go &nbsp; G crew aims &nbsp; E missile &nbsp; Q torpedo &nbsp; K drop bomb &nbsp; L laser &nbsp; H hit camera &nbsp; N manoeuvre computer &nbsp; O your vehicles &nbsp; Tab free camera &nbsp; C fire control &nbsp; <span class="so">B build &nbsp; R make ammo &nbsp; F make fuel &nbsp; M sea chart &nbsp; J&nbsp;calls&nbsp;an&nbsp;enemy &nbsp;</span> Esc menu</div>
 </section>
 
+<section id="start" hidden aria-label="Ironwake"><div id="stbox"><h1>Ironwake</h1><p id="stsub">Build a warship, block by block. Then sail it.</p><nav id="stmenu"></nav><p id="stfoot"><span id="stver"></span><button id="stagain">Watch the intro</button></p></div><p id="stline" aria-live="polite"></p><p id="stskip">Press any key to skip</p></section>
 <div id="modal" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 
@@ -49,10 +50,10 @@
 <script src="js/sim.js"></script>
 <script src="js/bombs.js"></script><script src="js/land.js"></script><script src="js/air.js"></script><script src="js/fleet.js"></script>
 <script src="js/designs.js"></script>
-<script src="js/survival.js"></script>
+<script src="js/survival.js"></script><script src="js/encounters.js"></script>
 <script src="js/render.js"></script><script src="js/landview.js"></script><script src="js/airview.js"></script><script src="js/bombview.js"></script>
 <script src="js/panels.js"></script><script src="js/settings.js"></script><script src="js/warnings.js"></script><script src="js/yard.js"></script><script src="js/workshop.js"></script><script src="js/misshop.js"></script><script src="js/bombshop.js"></script><script src="js/control.js"></script>
 <script src="js/hitcam.js"></script><script src="js/replay.js"></script><script src="js/battle.js"></script><script src="js/fleetview.js"></script><script src="js/room.js"></script><script src="js/peer.js"></script><script src="js/coop.js"></script>
-<script src="js/main.js"></script>
+<script src="js/start.js"></script><script src="js/main.js"></script>
 </body>
 </html>

@@ -47,6 +47,7 @@ const pipes = (k, L) => { for (let i = 1; i < L.length; i++) { const [a, b, c] =
 const RCP = n => IW.misSpec(IW.MRECIPES.find(r => r.name === n).m);
 /* A pair of launchers side by side on a small ring, with racks between them */
 function twin(k, x, y, z, n, m, dir = 0) { const f = dir === 2 ? -1 : 1; k.set(x, y, z, 'ringS'); for (const a of [-1, 1]) { k.set(x + a, y + 1, z - f, 'launch', dir, { ms: RCP(m) }); for (let i = 0; i < n; i++) k.set(x + a, y + 1, z + i * f, 'mtube', dir); } k.set(x, y + 1, z - f, 'mrack'); k.set(x, y + 1, z, 'mrack'); }
+const plant = k => { for (const z of [1, 2]) { k.set(0, 0, z, 'fbox'); k.set(-1, 0, z, 'boiler'); k.set(1, 0, z, 'boiler'); } k.set(0, 0, 0, 'sturb'); k.set(1, 0, 0, 'cond'); k.set(0, 1, 1, 'pipe'); k.set(0, 2, 1, 'funnel'); }; // two fireboxes between four boilers, and a turbine with its shaft side aft
 const KITS = {
   mTorp: { name: 'Twin torpedo tubes', o: { size: 1 }, mis: k => twin(k, 0, 0, 0, 3, 'Torpedo') },
   mSkim: { name: 'Twin missile launcher', o: { size: 1 }, mis: k => twin(k, 0, 0, 0, 4, 'Sea skimmer') },
@@ -60,7 +61,9 @@ const KITS = {
   eSmall: { name: 'Small engine, 4 MW', eng: [2, false, 1] },
   eBig: { name: 'Large engine, 8 MW', eng: [4, false, 1] },
   eGen: { name: 'Generator set, 4 MW', eng: [2, false, 1], gen: 1 },
-  eTurbo: { name: 'Turbo engine, 12 MW', eng: [4, true, 2] }
+  eTurbo: { name: 'Turbo engine, 12 MW', eng: [4, true, 2] },
+  sPlant: { name: 'Steam plant, 8 MW', eng: [], plant: k => plant(k) },
+  sGen: { name: 'Steam power station, 8 MW', eng: [], plant: k => { plant(k); for (const [x, y, z] of [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]) k.set(x, y, z, 'gen'); k.set(-1, 0, -1, 'batt'); k.set(1, 0, -1, 'batt'); } }
 };
 /* Turrets the player saved. A turret is its ring and everything that turns with it, kept with the ring at 0, 0, 0 and its first gun forward */
 const { DIRS, WEDGES, PORTS } = IW;
@@ -73,7 +76,7 @@ function cutTurret(blocks, rep, ti) { // -> {blocks, ids: which of the ship's bl
   return { blocks: turnBlocks(L, g ? 4 - g.dir : 0), ids, below, dir: g ? g.dir : 0 }; }
 const packTurret = (name, L) => { if (L.some(b => !inGrid(b.x, b.y, b.z))) throw Error('This turret is too long to save'); return IW.pack({ name, blocks: L }); }; // the same code as a ship
 function addTurret(d) { const R = d.blocks.find(b => T[b.t].ring && !b.x && !b.y && !b.z); if (!R) throw Error('No turret ring'); const key = 'my:' + d.name; KITS[key] = { name: d.name, my: d.blocks, o: { size: T[R.t].ring } }; return key; }
-function kitBlocks(key, dir) { if (KITS[key].my) return turnBlocks(KITS[key].my, dir); if (KITS[key].mis) { const k = new Kit(); KITS[key].mis(k); return turnBlocks([...k.m.values()], dir); } const k = new Kit(), e = KITS[key].eng; if (e) { engine(k, 0, 0, -(e[0] >> 1), e[0], e[1]); for (let i = 0; i < e[2]; i++) { const y = e[1] ? 3 : 2, z = i * 2 - (e[0] >> 1); k.set(0, y, z, 'pipe'); if (e[0] > 2) k.set(0, y + 1, z, 'funnel'); } if (KITS[key].gen) { k.set(0, 0, -2, 'gen'); k.set(0, 1, -2, 'gen'); k.set(1, 0, -2, 'batt'); k.set(-1, 0, -2, 'batt'); } return [...k.m.values()]; } const o = KITS[key].o; turret(k, 0, 5, 0, { ...o, dir }); return [...k.m.values()].map(b => ({ ...b, y: b.y - 5 })); }
+function kitBlocks(key, dir) { if (KITS[key].my) return turnBlocks(KITS[key].my, dir); if (KITS[key].mis) { const k = new Kit(); KITS[key].mis(k); return turnBlocks([...k.m.values()], dir); } if (KITS[key].plant) { const k = new Kit(); KITS[key].plant(k); return turnBlocks([...k.m.values()], dir); } const k = new Kit(), e = KITS[key].eng; if (e) { engine(k, 0, 0, -(e[0] >> 1), e[0], e[1]); for (let i = 0; i < e[2]; i++) { const y = e[1] ? 3 : 2, z = i * 2 - (e[0] >> 1); k.set(0, y, z, 'pipe'); if (e[0] > 2) k.set(0, y + 1, z, 'funnel'); } if (KITS[key].gen) { k.set(0, 0, -2, 'gen'); k.set(0, 1, -2, 'gen'); k.set(1, 0, -2, 'batt'); k.set(-1, 0, -2, 'batt'); } return [...k.m.values()]; } const o = KITS[key].o; turret(k, 0, 5, 0, { ...o, dir }); return [...k.m.values()].map(b => ({ ...b, y: b.y - 5 })); }
 function machinery(k, h, z, rows, w, props, o = {}) { let y = 1; for (let i = 0; i < rows; i++) for (let x = -w; x <= w; x++) k.set(x, y, z + i, (i + x + 40) % 5 === 0 ? 'fuel' : 'engine'); for (const x of props) { const s = h.z0; k.set(x, 1, s, T[o.mat || 'steel'].id); k.set(x, 0, s + 1, 'steel'); k.set(x, 0, s, 'prop'); } }
 
 const LIB = {
@@ -271,6 +274,22 @@ const AIR = {
   'Dragonfly helicopter': () => { const k = new Kit(); engine(k, 0, 1, 1, 2); k.set(0, 1, 0, 'gear'); k.set(0, 2, 0, 'shaft', 4); k.set(0, 3, 0, 'shaft', 4); k.set(0, 4, 0, 'rotor', 0, { opt: [170, 0, 0] }); k.fill(-1, 1, 0, 0, -1, 4, 'alloy'); k.set(0, 1, 3, 'fuel'); k.set(0, 1, 4, 'bridge'); k.set(-1, 1, 3, 'central'); k.set(1, 1, 3, 'fassist'); k.set(-1, 1, -1, 'cabin'); k.set(1, 1, -1, 'cabin'); k.set(0, 3, 2, 'funnel'); for (let z = -1; z > -9; z--) k.set(0, 1, z, 'shaft', 0); k.set(0, 1, -9, 'gear'); k.set(1, 1, -9, 'trotor', 1, { opt: [30, 0, 0] }); k.set(0, 2, -9, 'wing', 1, { opt: [14, 10, 0] }); k.set(0, 0, 3, 'breech', 0, { cal: 20, ch: 1, sh: 2 }); k.set(0, 0, 4, 'rotary', 0); for (let z = 5; z < 8; z++) k.set(0, 0, z, 'light', 0); k.set(0, 0, 2, 'ammo'); k.set(-1, 1, -1, 'nav'); return k.design('Dragonfly helicopter'); }
 };
 IW.AIRSTOCK = Object.keys(AIR);
-const cache = {}; IW.stock = name => cache[name] || (cache[name] = (LIB[name] || FLEET[name] || BOSS[name] || LAND[name] || AIR[name])()); IW.BOSSES = Object.keys(BOSS); IW.FLEET = Object.keys(FLEET); IW.STOCK = Object.keys(LIB); IW.KITS = KITS; IW.kitBlocks = kitBlocks; Object.assign(IW, { turnBlocks, cutTurret, packTurret, addTurret }); IW.Kit = Kit;
+/* The ships of the encounters in Survival, in three sizes for the early, middle and late stages. They are met at sea only (js/encounters.js) */
+const dye = (k, c, x0, x1, y0, y1, z0, z1) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) { const b = k.get(x, y, z); if (b) b.c = c; } };
+const house = (k, W, d, a, b, mat) => { k.fill(-W, W, d, d + 1, a, b, 'cabin'); k.fill(-W + 1, W - 1, d + 2, d + 2, a + 1, b, 'cabin'); k.set(0, d + 2, b, 'bridge'); k.set(0, d, b - 1, 'bridge'); k.set(0, d + 3, b - 1, 'mast'); k.set(0, d + 4, b - 1, 'mast'); k.set(0, d + 5, b - 1, 'radar'); k.set(0, d + 1, b, mat); };
+const works = (k, s, n, D, xs, ps) => { // engines with their radiators, exhausts, fuel and pumps, propellers and a rudder
+  for (const x of xs) { engine(k, x, 1, s + 5, n, D > 4); if (D > 4) for (let i = 0; i < n; i++) for (const q of [-1, 1]) k.set(x + q, 3, s + 5 + i, 'rad'); k.fill(x, x, 1, 2, s + 5 + n, s + 6 + n + (n > 5 ? 2 : 0), 'fuel'); pipes(k, [[x, 3, s + 4 + n], [x, D + 2, s + 4 + n]]); k.set(x, D + 3, s + 4 + n, 'funnel'); for (const q of [-1, 1]) k.set(x + q, 1, s + 5 + n, 'pump'); }
+  for (const q of ps) k.set(q, 0, s + 1, 'prop'); k.set(0, 0, s + 1, 'rudder'); };
+const barge = n => () => { const [L, W, D, mat, belt, m, xs, ps] = [[35, 5, 4, 'steel', null, 4, [0], [-2, -1, 1, 2]], [47, 7, 5, 'steel', 'armor', 6, [-3, 3], [-4, -3, -2, 2, 3, 4]], [63, 9, 6, 'armor', 'armor', 8, [-4, 0, 4], [-6, -5, -4, -3, -2, 2, 3, 4, 5, 6]]][n], k = new Kit(), h = hull(k, { L, W, D, mat, belt, deck: 'steel', bulk: 8 }), d = D, s = h.z0, e = h.z1; works(k, s, m, D, xs, ps); house(k, 2, d, s + 1, s + 4, mat);
+  const p = s + 7 + m, q = e - Math.round(L * .36); k.fill(-W + 1, W - 1, d, d, p, q, 'steel'); for (let x = -W + 2; x <= W - 2; x++) for (let z = p + 1; z < q; z++) { k.del(x, d, z); const t = Math.min(W - 1 - Math.abs(x), z - p, q - z), y = Math.min(2 + n, Math.round(t * .8 + ((x * 7 + z * 13) % 3) * .3)); for (let i = 0; i <= y; i++) k.set(x, d + i, z, 'wood', 0, { c: (x * 5 + z * 3 + i) % 4 ? 4 : 2 }); } // the hold, heaped with ore
+  const t = q + 4 + n, T0 = 6 + n * 2; for (const x of [-2, 2]) for (const z of [t - 2, t + 2]) k.fill(x, x, d, d + T0, z, z, 'mast'); k.fill(-2, 2, d + T0, d + T0, t - 2, t + 2, 'alloy'); k.fill(-2, 2, d + 3, d + 3, t - 2, t + 2, 'alloy'); k.fill(0, 0, d, d + T0 + 1, t, t, 'mast'); k.set(0, d, t, 'steel'); // the drill tower
+  k.fill(W - 1, W - 1, d, d + 5 + n, p - 1, p - 1, 'steel'); k.fill(W - 1, W - 1, d + 5 + n, d + 5 + n, p, p + 7 + n * 3, 'alloy'); k.fill(W - 1, W - 1, d + 3 + n, d + 4 + n, p + 7 + n * 3, p + 7 + n * 3, 'mast'); // and its crane
+  dye(k, 7, -2, 2, d + T0, d + T0, t - 2, t + 2); dye(k, 7, -2, 2, d + 3, d + 3, t - 2, t + 2); dye(k, 7, W - 1, W - 1, d, d + 5 + n, p - 1, p + 7 + n * 3);
+  if (n) for (const x of [-W + 2, W - 2]) turret(k, x, d, t - 3 - n, { size: 1, cal: 40, len: 3, sh: 2, mat: 'steel', hoist: 1 }); return k.design('Mining barge'); };
+const cargo = n => () => { const [L, W, D, m, xs, ps] = [[37, 4, 5, 4, [0], [-1, 1]], [51, 6, 6, 5, [0], [-2, 2]], [71, 8, 7, 7, [-3, 3], [-3, -2, 2, 3]]][n], k = new Kit(), h = hull(k, { L, W, D, mat: 'steel', deck: 'steel', bulk: 8 }), d = D, s = h.z0, e = h.z1; works(k, s, m, D, xs, ps); house(k, 2, d, s + 1, s + 4, 'steel');
+  const C = [4, 5, 7, 6, 3]; let i = 0; for (let z = s + 7 + m; z + 5 < e - Math.round(L * .2); z += 7) for (let x = -W + 1; x + 1 <= W - 1; x += 3) { const top = 1 + (i * 7 + 3) % (n + 2); for (let y = 0; y < top; y++) { const c = C[(i * 3 + y * 2) % C.length]; k.fill(x, x + 1, d + y * 2, d + y * 2 + 1, z, z + 5, 'alloy', 0, { c }); } i++; } // boxes of cargo in many colours
+  return k.design('Cargo ship'); };
+const GUEST = { 'Mining barge 1': barge(0), 'Mining barge 2': barge(1), 'Mining barge 3': barge(2), 'Cargo ship 1': cargo(0), 'Cargo ship 2': cargo(1), 'Cargo ship 3': cargo(2) };
+const cache = {}; IW.GUESTS = Object.keys(GUEST); IW.stock = name => cache[name] || (cache[name] = (GUEST[name] || LIB[name] || FLEET[name] || BOSS[name] || LAND[name] || AIR[name])()); IW.BOSSES = Object.keys(BOSS); IW.FLEET = Object.keys(FLEET); IW.STOCK = Object.keys(LIB); IW.KITS = KITS; IW.kitBlocks = kitBlocks; Object.assign(IW, { turnBlocks, cutTurret, packTurret, addTurret }); IW.Kit = Kit;
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

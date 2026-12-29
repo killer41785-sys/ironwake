@@ -5,12 +5,12 @@ const id = k => T[k].id, CYL = id('cyl'), TURBO = id('turbo'), PROP = id('prop')
 // the blocks that pull hardest one way, just enough of them that moving them would put it right
 const heavy = (B, pull, much) => { const L = B.map((b, i) => [i, (b.m || 0) * pull(b)]).filter(q => q[1] > 0).sort((a, b) => b[1] - a[1]), out = []; let sum = 0; for (const [i, v] of L) { out.push(i); if ((sum += v) >= much || out.length >= 600) break; } return out; };
 const gap = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z), touch = (r, B, i, f) => DIRS.some(d => { const b = B[i], j = at(r.grid, b.x + d[0], b.y + d[1], b.z + d[2]); return j >= 0 && B[j].grp === b.grp && f(B[j], j); });
-const stops = (r, B, L) => { const n = i => DIRS.filter(d => { const b = B[i], j = at(r.grid, b.x + d[0], b.y + d[1], b.z + d[2]); return j >= 0 && B[j].grp === b.grp && (IW.FLUE(B[j].t) || B[j].t === CYL || B[j].t === TURBO); }).length, E = L.filter(i => n(i) < 2); return E.length ? E : L; };
+const stops = (r, B, L) => { const n = i => DIRS.filter(d => { const b = B[i], j = at(r.grid, b.x + d[0], b.y + d[1], b.z + d[2]); return j >= 0 && B[j].grp === b.grp && (IW.FLUE(B[j].t) || IW.HOT(B[j].t)); }).length, E = L.filter(i => n(i) < 2); return E.length ? E : L; };
 // of these blocks the n that are farthest from the helpers they lack: 2 cylinders too many light up 2 cylinders, not the engine
 const far = (B, L, help, n) => { const H = help.map(i => B[i]), D = new Map(L.map(i => [i, Math.min(1e9, ...H.map(h => gap(h, B[i])))])); return L.slice().sort((a, b) => D.get(b) - D.get(a)).slice(0, Math.max(1, Math.ceil(n - 1e-6))); };
-const kind = (B, L, ...t) => L.filter(i => t.includes(B[i].t)), CRANK = id('crank'), hub = (r, B) => i => touch(r, B, i, b => b.t === CRANK);
+const kind = (B, L, ...t) => L.filter(i => t.includes(B[i].t)), CRANK = id('crank'), FBOX = id('fbox'), hub = (r, B) => i => B[i].t === FBOX || touch(r, B, i, b => b.t === CRANK);
 // where a line that is joined to no engine stops: the end nearest to one
-const loose = (r, B, L) => { const C = B.filter(b => b.t === CRANK && b.alive !== false); return L.flatMap(n => [...n.screws, ...n.parts.filter(i => B[i].t === id('gen')), ...(C.length ? [n.parts.reduce((a, i) => { const q = i => Math.min(...C.map(c => gap(c, B[i]))); return q(i) < q(a) ? i : a; }, n.parts[0])] : [])]); };
+const loose = (r, B, L) => { const C = B.filter(b => IW.HUB(b.t) && b.alive !== false); return L.flatMap(n => [...n.screws, ...n.parts.filter(i => B[i].t === id('gen')), ...(C.length ? [n.parts.reduce((a, i) => { const q = i => Math.min(...C.map(c => gap(c, B[i]))); return q(i) < q(a) ? i : a; }, n.parts[0])] : [])]); };
 /* [what the warning says, (report, blocks, pick) -> the blocks]. pick(test) = every block that passes. No blocks = the warning is about something that is not there at all */
 const LIST = [
   [/^No engine power reaches a wheel|^A track gets no engine|^Without a transmission it has one gear/, (r, B, pick) => pick(b => b.t === 152 || b.t === 154)],
@@ -35,15 +35,21 @@ const LIST = [
   [/^The electric propellers get no power/, (r, B, pick) => pick(b => b.t === PROP)],
   [/^Nothing charges the batteries/, (r, B, pick) => pick(b => b.t === id('batt'))],
   [/^Every propeller only turns|^No engine to turn/, (r, B, pick) => pick(b => b.t === PROP || b.t === SCREW)],
-  [/^The engine has no cylinder/, (r, B) => r.power.list.filter(e => !e.cyl).flatMap(e => kind(B, e.parts, CRANK))],
+  [/^The engine has no cylinder/, (r, B) => r.power.list.filter(e => !e.cyl && !e.steam).flatMap(e => kind(B, e.parts, CRANK))],
   [/^An engine has more than 3 turbochargers/, (r, B) => r.power.list.filter(e => e.most).flatMap(e => e.parts.filter(i => B[i].t === (e.turbo > e.cyl * 3 ? TURBO : id('inj'))))],
   [/^An engine needs more fuel injectors/, (r, B) => r.power.list.filter(e => e.short).flatMap(e => far(B, kind(B, e.parts, CYL).filter(hub(r, B)), kind(B, e.parts, id('inj')), e.short))],
   [/^An engine overheats/, (r, B) => r.power.list.filter(e => e.cool < .98).flatMap(e => { const C = kind(B, e.parts, CYL).filter(hub(r, B)), R = kind(B, e.parts, id('rad')); /* the cylinders that stay hot, and radiators with no free side */ return [...far(B, C, R, C.length * (1 - e.cool)), ...R.filter(i => !DIRS.some(d => at(r.grid, B[i].x + d[0], B[i].y + d[1], B[i].z + d[2]) < 0))]; })],
   [/^A cylinder does not touch/, (r, B, pick) => { const g = r.grid, L = new Set(r.power.list.filter(e => e.idle).flatMap(e => e.parts)); return pick((b, i) => b.t === CYL && L.has(i) && !DIRS.some(d => { const j = at(g, b.x + d[0], b.y + d[1], b.z + d[2]); return j >= 0 && B[j].t === id('crank') && B[j].grp === b.grp; })); }],
+  [/^A firebox has no boiler/, (r, B) => r.power.list.filter(e => e.steam && !e.boil).flatMap(e => kind(B, e.parts, FBOX))],
+  [/^A steam plant has no turbine/, (r, B) => r.power.list.filter(e => e.steam && !e.can).flatMap(e => kind(B, e.parts, id('boiler')))],
+  [/^The steam plant makes no power/, (r, B) => r.power.list.filter(e => e.steam && !e.mw).flatMap(e => e.parts)],
+  [/^A boiler stays cold/, (r, B) => r.power.list.filter(e => e.cold).flatMap(e => { const L = kind(B, e.parts, id('boiler')), hot = new Set(), st = kind(B, e.parts, FBOX); while (st.length) { const b = B[st.pop()]; for (const d of DIRS) { const j = at(r.grid, b.x + d[0], b.y + d[1], b.z + d[2]); if (j >= 0 && B[j].t === id('boiler') && B[j].grp === b.grp && !hot.has(j)) { hot.add(j); st.push(j); } } } return L.filter(i => !hot.has(i)); })],
+  [/^A steam plant needs more condensers/, (r, B) => r.power.list.filter(e => e.steam && e.can && e.wet < .99).flatMap(e => kind(B, e.parts, id('sturb'), id('spist')))],
+  [/^Steam parts need a firebox/, (r, B, pick) => pick(b => T[b.t].stm)],
   [/^Engine parts need a crankcase/, (r, B, pick) => pick(b => T[b.t].eng)],
-  [/^Not enough fuel tanks/, (r, B, pick) => { const F = pick(b => b.t === id('fuel')); return F.length ? F : [...pick(b => b.t === id('engine')), ...r.power.list.flatMap(e => kind(B, e.parts, CRANK))]; }],
+  [/^Not enough fuel tanks/, (r, B, pick) => { const F = pick(b => b.t === id('fuel')); return F.length ? F : [...pick(b => b.t === id('engine')), ...r.power.list.flatMap(e => kind(B, e.parts, CRANK, FBOX))]; }],
   [/^Not enough funnels/, (r, B, pick) => pick(b => b.t === id('engine') || b.t === id('funnel'))],
-  [/^An engine (has no exhaust|needs more exhaust)/, (r, B) => { const none = r.power.list.some(e => e.mw > 0 && e.vent < .01); return r.power.list.filter(e => e.mw > 0 && (none ? e.vent < .01 : e.vent < 1)).flatMap(e => { const H = kind(B, e.parts, CYL).filter(hub(r, B)), dead = e.runs.filter(q => !q.outs.length).flatMap(q => q.wet.length ? q.wet : q.shut.length ? q.shut : stops(r, B, q.parts)); /* pipes that lead nowhere: where they stop */ if (dead.length) return dead; const bare = H.filter(i => !touch(r, B, i, b => IW.FLUE(b.t))); return none ? H : far(B, bare.length ? bare : H, e.runs.flatMap(q => q.parts), H.length * (1 - e.vent)); }); }],
+  [/^An engine (has no exhaust|needs more exhaust)/, (r, B) => { const none = r.power.list.some(e => e.mw > 0 && e.vent < .01); return r.power.list.filter(e => e.mw > 0 && (none ? e.vent < .01 : e.vent < 1)).flatMap(e => { const H = kind(B, e.parts, CYL, FBOX).filter(hub(r, B)), dead = e.runs.filter(q => !q.outs.length).flatMap(q => q.wet.length ? q.wet : q.shut.length ? q.shut : stops(r, B, q.parts)); /* pipes that lead nowhere: where they stop */ if (dead.length) return dead; const bare = H.filter(i => !touch(r, B, i, b => IW.FLUE(b.t))); return none ? H : far(B, bare.length ? bare : H, e.runs.flatMap(q => q.parts), H.length * (1 - e.vent)); }); }],
   [/^A propeller is above/, (r, B, pick) => pick(b => (b.t === PROP || b.t === SCREW) && b.y > r.waterline)],
   [/^An upright propeller/, (r, B, pick) => pick(b => IW.lifts(b))],
   [/^Too many welder/, (r, B, pick) => pick(b => b.t === id('weld'))],

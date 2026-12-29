@@ -4,7 +4,7 @@
 const IW = window.IW, $ = i => document.getElementById(i), { esc, num, clamp } = IW, Bt = IW.Battle.prototype;
 const kind = s => IW.craft(s) ? IW.heliOf(s) ? 'Helicopter' : 'Plane' : s.world.land || IW.chassisOf(s).wheels.length && !s.props.length && !s.pow.lines.some(n => n.screws.length) ? 'Land vehicle' : 'Ship';
 const HEI = [1, 2, 3, 4, 6, 8, 10, 14, 20, 30, 40, 60], DIS = [1, 2, 3, 4, 6, 8, 10, 14, 20, 40];
-Bt.mine = function () { return this.W.ships.filter(s => s.team === 0 && !s.gone); };
+Bt.mine = function () { return this.W.ships.filter(s => s.team === 0 && !s.gone && !s.guest); };
 /* change to another of your vehicles. The one you leave goes on by its orders */
 Bt.take = function (s, told) { // in co-op the host says who steers what, and told is set when it has
   const m = this.me; if (!s || s === m || s.dead || s.gone) return; if (this.W.remote && !told) return this.net.send({ t: 'take', id: s.id }); if (this.sv) { if (this.building) this.toggleBuild(); this.sv.me = s; } this.asked = 0; this.fire = false; this.keys = {}; this.zoom = 0; this.nav = 0; this.group = 0; this.ai = 0; this.crew = false; this.tgt = null; this.laser = 0; this.watch = null; if (this.cine) this.fly(false);
