@@ -1,5 +1,5 @@
 {
- "version": "1.64",
+ "version": "1.65",
  "app": 1,
  "files": {
   "index.html": [
@@ -39,8 +39,8 @@
    "234c4a91293bc895b3330e201f9c3e793e5480c069d8c0963489ae10da99c7a2"
   ],
   "js/control.js": [
-   7589,
-   "a92a1d2ec01a73ced0cdc716bd5c8c8a2b59bfaaa68cdcd50758677ed734739d"
+   7917,
+   "62b927fcc336a33a3d00e198565bcc3204cf58260138db37115e8fd796ae12d8"
   ],
   "js/coop.js": [
    29306,
@@ -91,8 +91,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   55760,
-   "a2a804a9652a865550d0bc8beb35aae150eb8a024f269f1e754648cec050caa6"
+   56308,
+   "f26b196f66aba3e9b99fe6cf1d3c50bc60872a865b1540baa5e2d49c548bd8db"
   ],
   "js/misshop.js": [
    9692,
@@ -127,8 +127,8 @@
    "9369222e09ce1999e514d52481919cee72285914100fe097af89fbb8e10b8a96"
   ],
   "js/sim.js": [
-   240747,
-   "3d74aa33019bcdda9f015dd5523ee222a397d50be2d3d401197cba8e5b0fb0fc"
+   246211,
+   "b7334a3b74cf412a1e2bdc985f4e50404ca9273d70ea5d31f7e1bb1444eb9d86"
   ],
   "js/start.js": [
    5450,
@@ -139,28 +139,28 @@
    "a93d0eb0535deb4ab5e16f5a25395cbd83110ade01bce4de2929d562493c6825"
   ],
   "js/trade.js": [
-   16049,
-   "376b03e38e747394756ed569a9cbb4e8fd193e302204a3b6ace58652ed5c6aa1"
+   16136,
+   "d1cde62ef40d938f46db6f606b437e6dda583f57c7e47e19c5c50790f4dbc0b5"
   ],
   "js/tradeview.js": [
    7733,
    "8f32ff91165578e9941283c47fcb50aa0eacb3c66b859f26e25bf891b8d3df7d"
   ],
   "js/unbroken.js": [
-   21320,
-   "f5272db464a1e70e12b41de06035886257048394f4c7aef64d8f4323179d9e3c"
+   21495,
+   "a96d20dd944ade00b3caea10a7e6e33011702df0161e2b5f721448f5239b3a12"
   ],
   "js/warnings.js": [
    12149,
    "fda45f7b52f35f0cc418b170edf6884d1b8439ea70c4946c4323150d17c6b8b7"
   ],
   "js/workshop.js": [
-   27912,
-   "1601e0fa03d1bf72c04afc1aff0be17814a5b76aa978325a0a7cb64e87167ce1"
+   28101,
+   "577c8df37fd4dfd2fde18576924221c58aafc71cfd0982ddcfbd5f557e47fc84"
   ],
   "js/yard.js": [
-   112292,
-   "1fb26c08db31e0a28d5f932ddc8ec9aaee5e42f57d7e4b1b2b0346081aed3566"
+   112306,
+   "b0ff7684712f2d39b8dd177f41e24ee19c6ac062652f98a1162a61b9629937b4"
   ],
   "style.css": [
    32436,

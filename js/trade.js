@@ -87,7 +87,7 @@
     sleep(g) { this.count(g); for (const s of g.S) if (alive(s)) { this.V.W.events.push({ k: 'left', ship: s, why: 'fac' }); this.V.remove(s); } g.S = null; g.eng = 0; }
     count(g) { g.L = g.S.filter(alive).map(s => s.kind); }
     sail(g, s) { // every step, after the crew has made up its mind
-      const N = this.V.near(s.pos), V = this.V; if (s.nAlive < s.n0) g.eng = 2; const port = N && V.portOf(N.m); if (N && N.d < HAND && !port) g.eng = g.eng || 1; else if (g.eng === 1 && port) g.eng = 0; /* once in a fight the whole band keeps after you */ if (N && g.eng) return this.R.hunt(s, N.m); const lead = g.S.find(alive); if (lead === s) { const p = g.P[0]; if (p) IW.steerTo(s, Math.atan2(p[0] - s.pos[0], p[1] - s.pos[2]), .5); return; }
+      const N = this.V.near(s.pos), V = this.V; if (s.nAlive < s.n0) g.eng = 2; const port = N && V.portOf(N.m); if (N && N.d < HAND && !port) g.eng = g.eng || 1; else if (g.eng === 1 && port) g.eng = 0; /* once in a fight the whole band keeps after you */ const K = N && g.eng && s.known(N.m, !s.last.has(N.m.id) || V.W.time - (N.m.fought ?? -99) < 20); if (K) return this.R.hunt(s, K); const lead = g.S.find(alive); if (lead === s) { const p = g.P[0]; if (p) IW.steerTo(s, Math.atan2(p[0] - s.pos[0], p[1] - s.pos[2]), .5); return; }
       if (lead) { const h = Math.atan2(lead.R[2], lead.R[8]), q = lead.radius + s.radius + 35; IW.goTo(s, lead.pos[0] + Math.cos(h) * q - Math.sin(h) * 60, lead.pos[2] - Math.sin(h) * q - Math.cos(h) * 60, Math.max(0, lead.fwd || 0), s.radius + 25); }
     }
     move(g) { // once a second
