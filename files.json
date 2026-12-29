@@ -1,10 +1,10 @@
 {
- "version": "1.58",
+ "version": "1.59",
  "app": 1,
  "files": {
   "index.html": [
-   8028,
-   "06704ef0ad6865c78970ecf54775a3cbe17ba7a3598d2d1fb181d5b11ba34218"
+   8237,
+   "e2d85f83d3cf95d799a011dd725018182140e476868581d1ef4fa37c35218103"
   ],
   "js/air.js": [
    18873,
@@ -15,12 +15,12 @@
    "a2af6d3bcd967250051d38f3aa239e7af1ea2637e1d2cb5788a218684629effd"
   ],
   "js/battle.js": [
-   88528,
-   "fe7f7895b86397571aa463c038c33e16be22c90e6ba16486c0579af998c34112"
+   90353,
+   "0ce4d03049a4fc11f38f3783926df1ffe3d1b8cb490eddea1d872264cbac0e46"
   ],
   "js/bombs.js": [
-   18408,
-   "df371d46a64977664c4f301944a4de26f0d2e0e261fecccba86ba2c783e1d03c"
+   18523,
+   "fbf4e147cf024e1de0a1a56a4ce90e8a7c514374fa408315305711619c114b9d"
   ],
   "js/bombshop.js": [
    8067,
@@ -30,13 +30,21 @@
    8259,
    "78d66c2f85588c2b25c0b80e77b20c507eeb92b52182c61855d999b770cb24a7"
   ],
+  "js/campaign.js": [
+   14641,
+   "d9f9d686c94e011aa44613f0b7a27efad0c3a89db44f226657b96664a8133cd8"
+  ],
+  "js/campview.js": [
+   14444,
+   "d796f7adbf94b84cb0dd3733fb47c2cd7d313f2d1eae7f3c0b3c9890ca16820a"
+  ],
   "js/control.js": [
    7589,
    "a92a1d2ec01a73ced0cdc716bd5c8c8a2b59bfaaa68cdcd50758677ed734739d"
   ],
   "js/coop.js": [
-   26223,
-   "90b29576ca2a43ae6911187b6df892032fbfdf19949e40dd2285d289c19d3bde"
+   28923,
+   "46c6b20f04d0f3e0b4c5dcf81b436f58f69a46a31d4e1f3d68e32e2cae3ad162"
   ],
   "js/designs.js": [
    69278,
@@ -47,8 +55,8 @@
    "c566fb75be6c9279f21e0b672c0d2b3ada13e5e6d417d241129364321cb20b02"
   ],
   "js/fleet.js": [
-   12115,
-   "5fd99a540da9e1f928ded4aaf5449e98872f133de514b4b23edd54e32525b884"
+   12156,
+   "37b5a4dd99e10b1a1341d3eb1be3a61c84a29f35059eb26c8a2618651d6ee833"
   ],
   "js/fleetview.js": [
    7938,
@@ -59,8 +67,16 @@
    "19cbfe9eccc2f2946a1fbcbe0bf12844762370d54e2c11fb95c6130ecccd33a2"
   ],
   "js/host.js": [
-   882,
-   "69034d2ee7cd6739a26a41dd5519a770c21ede1b230368cf0835349ee2717934"
+   909,
+   "fc8884ae864473b4b0f9b13e4d75e9d54a346633bc7710761e3a00e85c81b0d3"
+  ],
+  "js/isles.js": [
+   9675,
+   "4257aca685298adf5496bd0be96c15c3f72ad56fdaf03a69a89a0ad8d447dd71"
+  ],
+  "js/isleview.js": [
+   9257,
+   "e29267d3c1bfb2e54f1fd779074df745a704ace2e1336b13cd733fa035b393ca"
   ],
   "js/land.js": [
    23797,
@@ -71,8 +87,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   53265,
-   "336d103464be1e0b65f0a3cf0c07a0ce9a74084a275df8a42e68dc1db24e0db9"
+   54084,
+   "edd8acf14472f0247d7338a83345775dec58fc45e18b963b9d61993a834c1aae"
   ],
   "js/misshop.js": [
    9692,
@@ -87,32 +103,32 @@
    "5dad32fa9db49e0e1e06b8a87e050a01f8e8b7f122e9e511c54d9759afb75812"
   ],
   "js/render.js": [
-   79804,
-   "1f294f433cd34fdd53741a725da3d92261ef2581370e97f6932fff2a9e5f64db"
+   80168,
+   "882793ea84ba5446e0502f6131e64106ca3cebc037c75f92a0a8ca4ff4990b6b"
   ],
   "js/replay.js": [
    12389,
    "090f142c5f888baedeb06080b8adb8a276ecda0deebcbc55e36a36490f3501a0"
   ],
   "js/room.js": [
-   26583,
-   "b41a48c52fe28ccdfcd3930e28e78cf828b84440dcc8c2fb336fcbde4c52be28"
+   28036,
+   "db03f4c33a38557391fc46e695d736158af0c3aabc72674062ccc017c9340f20"
   ],
   "js/settings.js": [
    3485,
    "e329b23aed5f088442a342f82b1e079bc63f07b1bb27c63052693d33ebd80a25"
   ],
   "js/sim.js": [
-   239124,
-   "aa3cba120908a5cce986603060ec4095e6dce87708598888246f7f3b2d8a6cd6"
+   240266,
+   "0fa6725d1e1c201395853719708d67b3d5362521e915509b68830bc1b4440a97"
   ],
   "js/start.js": [
-   5300,
-   "3cea808fd18928a3c07c293610d350ecf1a81167da966f1cf1598adcac73eaf3"
+   5450,
+   "572bfb8aa2e0efdf07d6e3a8cbc9c68822cdd593fdddd34f4366e6a9b4d281e5"
   ],
   "js/survival.js": [
-   51735,
-   "febe76091981f4f5d52d44981be22c51a84fd8dd36e65a7b203776b5ec3ea3a3"
+   53570,
+   "6cb0a3e8cb435e6e654ebb1469daf30960202862b737063b081929f8667f08e5"
   ],
   "js/warnings.js": [
    12149,
@@ -127,8 +143,8 @@
    "1fb26c08db31e0a28d5f932ddc8ec9aaee5e42f57d7e4b1b2b0346081aed3566"
   ],
   "style.css": [
-   29674,
-   "7beded69a9c9035df00bcac51308cfa8e5779dc5ba08159c4281ee8db0b336c8"
+   30482,
+   "3c5eecf83f1241510b278a1bc3886a26a01d17fb27e2da880c630f29a508f8a4"
   ],
   "vendor/OFL.txt": [
    4488,

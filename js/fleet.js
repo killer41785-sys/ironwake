@@ -10,7 +10,7 @@ const JOBS = [
   { n: 'Stay here', desc: 'Holds its place, and fires at whatever comes in range. Planes circle the spot.' }];
 /* what can fly by itself: a rotor, or wings with something that pushes */
 const craft = s => { if (s.gone) return false; const p = s.pow; if (s.craftAt === p) return s.craft; s.craftAt = p; const A = IW.airOf(s); return s.craft = A.rotors.length > 0 || A.area > 0 && (A.props.length > 0 || A.jets.length > 0); };
-const heliOf = s => IW.airOf(s).heli, base = (W, x, z) => W.land ? W.land.h(x, z) : 0, lead = s => { const W = s.world, w = s.ward && W.ships.find(q => q.id === s.ward && !q.dead && q !== s); return w || W.ships.find(q => q.isPlayer && q !== s && q.team === s.team) || W.ships.find(q => q.team === s.team && q !== s && !q.dead && !craft(q)); };
+const heliOf = s => IW.airOf(s).heli, base = (W, x, z) => W.land ? W.land.h(x, z) : W.isles ? Math.max(0, W.isles.h(x, z)) : 0, lead = s => { const W = s.world, w = s.ward && W.ships.find(q => q.id === s.ward && !q.dead && q !== s); return w || W.ships.find(q => q.isPlayer && q !== s && q.team === s.team) || W.ships.find(q => q.team === s.team && q !== s && !q.dead && !craft(q)); };
 /* your vehicles tell each other what they see */
 const spot = (s, q) => s.sees(q) || s.world.ships.some(t => t.team === s.team && t !== s && !t.dead && !t.gone && t.sees(q));
 const foe = (s, near, R) => { let e = null, d = R || 1e9; for (const q of s.world.ships) if (q.team !== s.team && !q.dead && !q.gone && spot(s, q)) { const k = flat(q, near || s); if (k < d) { d = k; e = q; } } return e; };
