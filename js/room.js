@@ -30,7 +30,7 @@ class Room {
   /* ---------- messages ---------- */
   hear(id, m) {
     const p = this.P.get(id); if (!p || !m || typeof m !== 'object') return; const s = p.ship, live = this.W && s && !s.dead && !s.gone;
-    if (m.t === 'i') { if (!live) return; p.look = 0; p.inp = { th: fin(m.th, -1, 1), ru: fin(m.ru, -1, 1), fire: !!m.f, crew: !!m.c, hand: !!m.h, grp: fin(m.g, 0, 511) | 0, ai: fin(m.ai, 0, 1023) | 0, ln: fin(m.ln, 0, 7) | 0, lz: m.lz ? 1 : 0, nav: m.nv ? 1 : 0, pt: fin(m.pt, -1, 1), rl: fin(m.rl, -1, 1), yw: fin(m.yw, -1, 1), to: Array.isArray(m.to) && m.to.length === 3 && m.to.every(v => typeof v === 'number' && Math.abs(v) <= 1.01) ? m.to : null, aim: Array.isArray(m.a) && m.a.length === 3 && m.a.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e6) ? m.a : null, tg: fin(m.tg, 0, 1e9) | 0 }; return; }
+    if (m.t === 'i') { if (!live) return; p.look = 0; p.inp = { th: fin(m.th, -1, 1), ru: fin(m.ru, -1, 1), bw: m.bw ? fin(m.bw, -1, 1) : 0, fire: !!m.f, crew: !!m.c, hand: !!m.h, grp: fin(m.g, 0, 511) | 0, ai: fin(m.ai, 0, 1023) | 0, ln: fin(m.ln, 0, 7) | 0, lz: m.lz ? 1 : 0, nav: m.nv ? 1 : 0, pt: fin(m.pt, -1, 1), rl: fin(m.rl, -1, 1), yw: fin(m.yw, -1, 1), to: Array.isArray(m.to) && m.to.length === 3 && m.to.every(v => typeof v === 'number' && Math.abs(v) <= 1.01) ? m.to : null, aim: Array.isArray(m.a) && m.a.length === 3 && m.a.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e6) ? m.a : null, tg: fin(m.tg, 0, 1e9) | 0 }; return; }
     if (m.t === 'ship') { const q = readShip(m.d); if (q.no) { p.pick = null; this.to(p, { t: 'no', m: q.no }); } else p.pick = q; return this.lobby(); }
     if (m.t === 'name') { p.name = clean(m.n, 20) || p.name; return this.lobby(); }
     if (m.t === 'set' && p === this.host && !this.W) { const o = m.o || {}, S = this.set; if (o.mode === 'battle' || o.mode === 'survival') S.mode = o.mode; if (o.place === 'sea' || o.place === 'land') S.place = o.place; if (SEAS.includes(o.sea)) S.sea = o.sea; if (RANGES.includes(o.range)) S.range = o.range; if (SKILLS.includes(o.skill)) S.skill = o.skill; if (o.foe && typeof o.foe === 'object') { const f = {}; let n = 0; for (const k of FOES) { const c = Math.min(MAXFOE - n, fin(o.foe[k], 0, MAXFOE) | 0); if (c > 0) { f[k] = c; n += c; } } S.foe = f; } return this.lobby(); }
@@ -94,7 +94,7 @@ class Room {
   }
   note(s, tell) { this.seen.set(s.id, { b: s.b, lr: s.lastRebuild, hp: s.b.map(b => Math.ceil(b.hp)), n: 0, f: '' }); if (tell) this.ev.push({ k: 'ship', S: this.pack(s) }); }
   full(p) { this.drain(); this.to(p, { t: 'full', time: r3(this.W.time), sea: this.W.sea, land: this.W.land ? 1 : 0, mode: this.set.mode, me: p.id, S: this.W.ships.map(s => this.pack(s)), sh: this.W.shells.filter(s => this.fly.has(s.id)).map(s => this.shell(s)), loot: this.loot(), who: [...this.P.values()].map(q => [q.id, q.name]) }); }
-  shell(s) { return [s.id, ...s.p.map(r2), ...s.v.map(v => Math.round(v * 10) / 10), Math.round(s.g.cal), +s.g.k.toPrecision(3), s.g.ra || 0, s.g.rail || 0]; }
+  shell(s) { return [s.id, ...s.p.map(r2), ...s.v.map(v => Math.round(v * 10) / 10), Math.round(s.g.cal), +s.g.k.toPrecision(3), s.g.ra || 0, s.g.rail || 0, ...(s.g.spec && s.g.spec.tr ? [s.g.spec.tr] : [])]; }
   loot() { return this.sv ? this.sv.loot.map(l => [r2(l.p[0]), r2(l.p[2]), r2(l.v[0]), r2(l.v[1]), l.val, r2(l.r), l.ch || 0]) : null; }
   drain() { // turn what happened in the world into something that can be sent
     const W = this.W; for (const s of W.ships) { const q = this.seen.get(s.id); if (!q || q.b !== s.b) this.note(s, true); else if (q.lr !== s.lastRebuild) { q.lr = s.lastRebuild; q.rb = 1; } }
@@ -106,7 +106,7 @@ class Room {
   }
   step() {
     const W = this.W; for (const p of this.P.values()) { const s = p.ship; if (!s || s.dead || s.gone) { if (s && p.lost === undefined) p.lost = W.time; continue; } const c = s.ctrl, i = p.inp; if (++p.look > 120 && i) { i.fire = false; i.ln = 0; } const air = IW.craft(s), stick = () => { if (!air || !i) return; c.auto = 0; c.path = null; c.pitch = i.pt; c.roll = i.rl; c.yaw = i.yw; c.to = i.to; }; if (i) { c.laser = i.lz; c.nav = i.nav; } c.hand = 0; c.ai = 0; if (!p.on || !i || i.crew) { s.think(DT); if (air && (!p.on || !i)) IW.captain(s, DT); /* nobody at the stick: its crew flies it */ else if (p.on || !i) { stick(); c.throttle = i ? i.th : 0; c.rudder = i ? i.ru : 0; if (!i) { c.fire = false; c.launch = 0; } } c.group = i ? i.grp : 0; continue; }
-      stick(); c.throttle = i.th; c.rudder = i.ru; c.group = i.grp; c.ai = i.ai; c.launch = i.ln; c.fire = i.fire; c.hand = i.fire ? i.hand ? 2 : 1 : 0; const e = i.tg ? W.ships.find(q => q.id === i.tg) : null; c.pick = e; c.aim = i.aim ? e ? i.aim.map((v, k) => v + e.pos[k]) : i.aim : null; c.aimVel = e && s.fcs ? e.vel : null; }
+      stick(); c.throttle = i.th; c.rudder = i.ru; c.bow = i.bw; c.group = i.grp; c.ai = i.ai; c.launch = i.ln; c.fire = i.fire; c.hand = i.fire ? i.hand ? 2 : 1 : 0; const e = i.tg ? W.ships.find(q => q.id === i.tg) : null; c.pick = e; c.aim = i.aim ? e ? i.aim.map((v, k) => v + e.pos[k]) : i.aim : null; c.aimVel = e && s.fcs ? e.vel : null; }
     W.step(DT); if (++this.tk % 3 === 0) this.send(); this.judge();
   }
   send() {
