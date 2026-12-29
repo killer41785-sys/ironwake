@@ -82,12 +82,12 @@
     route(g) { let to = null; if (g.at) to = this.R.open(Math.random, g.at[0], g.at[1], 200, 1000); else to = this.away(g.p); if (to) g.P = this.R.path(g.p, to); }
     wake(g) {
       const W = this.V.W, to = g.P[0] || [0, 0], h = Math.atan2(to[0] - g.p[0], to[1] - g.p[1]), far = Math.min(1, flat(g.p, this.R.home.head) / 7000), c = g.job && this.C.find(q => q.id === g.job);
-      g.S = g.L.map((n, i) => { let x = g.p[0] - Math.sin(h) * i * 130 + Math.cos(h) * i * 60, z = g.p[1] - Math.cos(h) * i * 130 - Math.sin(h) * i * 60; if (this.R.h(x, z) > -14) { const p = this.R.open(Math.random, g.p[0], g.p[1], 60, 420, -16); if (p) [x, z] = p; } const s = W.add(IW.stock(n), { team: 1, x, z, heading: h }); s.kind = n; s.name = c && !i ? 'The ' + c.n : 'Pirate ' + n.toLowerCase(); s.job = c && !i ? c.id : 0; s.fac = 1; s.pirate = 1; s.pos[1] += W.waveH(x, z); s.skill = 2 - far * .9; s.task = q => this.sail(g, q); this.say('unit', { ship: s }); return s; });
+      g.S = g.L.map((n, i) => { let x = g.p[0] - Math.sin(h) * i * 130 + Math.cos(h) * i * 60, z = g.p[1] - Math.cos(h) * i * 130 - Math.sin(h) * i * 60; if (this.R.h(x, z) > -14) { const p = this.R.open(Math.random, g.p[0], g.p[1], 60, 420, -16); if (p) [x, z] = p; } const s = W.add(IW.stock(n), { team: 1, x, z, heading: h }); s.kind = n; s.name = c && !i ? 'The ' + c.n : 'Pirate ' + n.toLowerCase(); s.job = c && !i ? c.id : 0; s.fac = 1; s.pirate = 1; s.pos[1] += W.waveH(x, z); s.skill = 2 - far * .9; s.press = .6; s.task = q => this.sail(g, q); this.say('unit', { ship: s }); return s; });
     }
-    sleep(g) { this.count(g); for (const s of g.S) if (alive(s)) { this.V.W.events.push({ k: 'left', ship: s, why: 'fac' }); this.V.remove(s); } g.S = null; }
+    sleep(g) { this.count(g); for (const s of g.S) if (alive(s)) { this.V.W.events.push({ k: 'left', ship: s, why: 'fac' }); this.V.remove(s); } g.S = null; g.eng = 0; }
     count(g) { g.L = g.S.filter(alive).map(s => s.kind); }
     sail(g, s) { // every step, after the crew has made up its mind
-      const N = this.V.near(s.pos), V = this.V; if (N && N.d < HAND && !V.portOf(N.m) || s.nAlive < s.n0 && N && N.d < REAL) return; const lead = g.S.find(alive); if (lead === s) { const p = g.P[0]; if (p) IW.steerTo(s, Math.atan2(p[0] - s.pos[0], p[1] - s.pos[2]), .5); return; }
+      const N = this.V.near(s.pos), V = this.V; if (s.nAlive < s.n0) g.eng = 2; const port = N && V.portOf(N.m); if (N && N.d < HAND && !port) g.eng = g.eng || 1; else if (g.eng === 1 && port) g.eng = 0; /* once in a fight the whole band keeps after you */ if (N && g.eng) return this.R.hunt(s, N.m); const lead = g.S.find(alive); if (lead === s) { const p = g.P[0]; if (p) IW.steerTo(s, Math.atan2(p[0] - s.pos[0], p[1] - s.pos[2]), .5); return; }
       if (lead) { const h = Math.atan2(lead.R[2], lead.R[8]), q = lead.radius + s.radius + 35; IW.goTo(s, lead.pos[0] + Math.cos(h) * q - Math.sin(h) * 60, lead.pos[2] - Math.sin(h) * q - Math.cos(h) * 60, Math.max(0, lead.fwd || 0), s.radius + 25); }
     }
     move(g) { // once a second

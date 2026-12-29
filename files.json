@@ -1,10 +1,10 @@
 {
- "version": "1.62",
+ "version": "1.63",
  "app": 1,
  "files": {
   "index.html": [
-   8494,
-   "a07191b263b5bf6378936714ab584759767eba0ebe8808fb26b9449da51d6263"
+   8532,
+   "711de9e3c257d4c8a92a629d311e3f9a405071bc13d314bce3aa86a527c4ebe9"
   ],
   "js/air.js": [
    18873,
@@ -31,12 +31,12 @@
    "78d66c2f85588c2b25c0b80e77b20c507eeb92b52182c61855d999b770cb24a7"
   ],
   "js/campaign.js": [
-   21624,
-   "aaeb65ec36c8c75a9780686f3f4bfb531f1c58a2717add6375e4315e10c13e84"
+   21773,
+   "13939a887d2a15f735621b45a512270286c2595aa03d10bd6f75ce490d41ad7c"
   ],
   "js/campview.js": [
-   23601,
-   "6b486a3f212e670d3ca0a3e28bc5bf0633b085a4149ac88461dffb70553801ce"
+   23544,
+   "234c4a91293bc895b3330e201f9c3e793e5480c069d8c0963489ae10da99c7a2"
   ],
   "js/control.js": [
    7589,
@@ -91,8 +91,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   55315,
-   "c5c18de4ab25bc29c86690c33c338a88b1f663591a06cbef2ca8d57e74fc1a91"
+   55568,
+   "29233e285c3c38b25eaef8ded2981b0da5451b5b224e386d544240b8115afc54"
   ],
   "js/misshop.js": [
    9692,
@@ -122,9 +122,13 @@
    3485,
    "e329b23aed5f088442a342f82b1e079bc63f07b1bb27c63052693d33ebd80a25"
   ],
+  "js/shipcode.js": [
+   6392,
+   "9369222e09ce1999e514d52481919cee72285914100fe097af89fbb8e10b8a96"
+  ],
   "js/sim.js": [
-   240579,
-   "03458ad62b353895b49a4b71a9851e4e77ef53e694938341b9f05bb81e8bed9c"
+   240601,
+   "5d578ce2a59aac0ccca895df4e9b9dc7cd8fb2cc44680458b0174f94ebb51deb"
   ],
   "js/start.js": [
    5450,
@@ -135,16 +139,16 @@
    "a93d0eb0535deb4ab5e16f5a25395cbd83110ade01bce4de2929d562493c6825"
   ],
   "js/trade.js": [
-   15856,
-   "884155f558af8361c02b694b2172d722a82568191dfb22607a8e397ad70e3fca"
+   16049,
+   "376b03e38e747394756ed569a9cbb4e8fd193e302204a3b6ace58652ed5c6aa1"
   ],
   "js/tradeview.js": [
    7733,
    "8f32ff91165578e9941283c47fcb50aa0eacb3c66b859f26e25bf891b8d3df7d"
   ],
   "js/unbroken.js": [
-   20302,
-   "db46607f4ee5f45cb9cf11ca3b58f4022ee85324af557b65ce078f51e22a2978"
+   21320,
+   "f5272db464a1e70e12b41de06035886257048394f4c7aef64d8f4323179d9e3c"
   ],
   "js/warnings.js": [
    12149,
