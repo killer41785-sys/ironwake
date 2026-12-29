@@ -1,10 +1,10 @@
 {
- "version": "1.55",
+ "version": "1.56",
  "app": 1,
  "files": {
   "index.html": [
-   7471,
-   "9e38feb98fed9d46fd0076de88f2d1975c2027f7e0c553e8004baa1de0db2acb"
+   7544,
+   "ef2cf1b20805b9df93ea145e0fbac7ea495508a6579038d08d845f09ab707316"
   ],
   "js/air.js": [
    18873,
@@ -15,8 +15,8 @@
    "a2af6d3bcd967250051d38f3aa239e7af1ea2637e1d2cb5788a218684629effd"
   ],
   "js/battle.js": [
-   85637,
-   "1b45735cb793cfdee430ecec62f4aabff2a6f691c639685aabd64e51fac7986a"
+   85610,
+   "61d6d002ba73931b5d220ab2b03f8ba9e72e0f02b28b798ee38248cb362e2fb7"
   ],
   "js/bombs.js": [
    18408,
@@ -67,8 +67,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   50711,
-   "60fc5e2d7fa888939cf64943472708b130a073de1f601d34010790079a2dfe80"
+   51322,
+   "548253835897d65fbb7d719da9ffeab3bbe26f8c28fcd09691ec42df36063444"
   ],
   "js/misshop.js": [
    9692,
@@ -83,8 +83,8 @@
    "5dad32fa9db49e0e1e06b8a87e050a01f8e8b7f122e9e511c54d9759afb75812"
   ],
   "js/render.js": [
-   72522,
-   "4ee77ed9cbafadd7c1b7661f591d832ef4d4e22d32b5c9de88cad2356303702d"
+   75882,
+   "aeab0b2d6662e7c78dcebbfdf0071d297ab7a32e5dad9e6fe38f7a44e0e6ed0f"
   ],
   "js/replay.js": [
    12389,
@@ -94,9 +94,13 @@
    26407,
    "91b61409d7780b1438e1f186e35fc414e2ab4cea30fe386ca55329612fac2394"
   ],
+  "js/settings.js": [
+   3485,
+   "e329b23aed5f088442a342f82b1e079bc63f07b1bb27c63052693d33ebd80a25"
+  ],
   "js/sim.js": [
-   226429,
-   "6f52e27dab2885d81428339f11fb78df53418aecc99cfb2c504da0626cda5c5f"
+   228745,
+   "497d1fcebf00bd1c4075003b5aa0b5a038aad15035ba90d8b6c1be7a821ade71"
   ],
   "js/survival.js": [
    51296,
@@ -111,12 +115,12 @@
    "4f15a98ed700b4bbc6f665e67f6078d55301df094863ce2c6d418eecf61a8da6"
   ],
   "js/yard.js": [
-   108296,
-   "33ce5a9d4700ab9782dd8f864e75e8052c0c29efe3625e2d21a08fccbaef681a"
+   109103,
+   "b0abde7d62786464605c68b01220f86280b4fd80addc966785229fb729df8286"
   ],
   "style.css": [
-   26412,
-   "893436b7299dd240c5f5f5d3f50ede837f0eb1121b25d57ce7b88ddcf8989a25"
+   26592,
+   "f4fa063a252b3c5cb78e21115095975e0dfcfd1d926ebe8b943435dba1327819"
   ],
   "vendor/OFL.txt": [
    4488,
