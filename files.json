@@ -1,10 +1,10 @@
 {
- "version": "1.60",
+ "version": "1.61",
  "app": 1,
  "files": {
   "index.html": [
-   8382,
-   "45c0befaec2523c14a9e961463f46d960bb7c385a76d995a76db8ce80f70621e"
+   8420,
+   "4208893601e2dfc784a7bf55bba43eb2cd06b2c6441b5049cc3907887831ef6b"
   ],
   "js/air.js": [
    18873,
@@ -15,8 +15,8 @@
    "a2af6d3bcd967250051d38f3aa239e7af1ea2637e1d2cb5788a218684629effd"
   ],
   "js/battle.js": [
-   90690,
-   "b6b4d737825c392ce5b4d5c4c743e91a4f6ee5e7a1abd08f6aa4c0805ed7a36d"
+   91146,
+   "1a18bfd86b047af5aaf686928786b2bbf59cc608d94f1d46533def06d6af939d"
   ],
   "js/bombs.js": [
    18523,
@@ -31,20 +31,20 @@
    "78d66c2f85588c2b25c0b80e77b20c507eeb92b52182c61855d999b770cb24a7"
   ],
   "js/campaign.js": [
-   19095,
-   "6a88d4b3b497b2c2165439142269ed288f6ce642e8cf7bbcb44ddf0313b59eb1"
+   20530,
+   "c62554f57f3f122b556421d8fc74cf6538e4c9ecb8042bb936be67d5fe68231e"
   ],
   "js/campview.js": [
-   16076,
-   "fec701cafcfce1e07223eba376b250032070a98786085b2b3c2da839854e810d"
+   21346,
+   "3009a168a6de0aff48da7de2ba257e2efd549bbb8baa100870379437768d37cb"
   ],
   "js/control.js": [
    7589,
    "a92a1d2ec01a73ced0cdc716bd5c8c8a2b59bfaaa68cdcd50758677ed734739d"
   ],
   "js/coop.js": [
-   29048,
-   "4df62d71035d29b7208d98e55548b334308f91dbcc3dbdcc216b3361cf799a94"
+   29130,
+   "3e036863ad982df4ab55ba33efce44b5c4d4979af6c9a5bf2d2e5879eaf38baa"
   ],
   "js/designs.js": [
    69278,
@@ -59,8 +59,8 @@
    "c566fb75be6c9279f21e0b672c0d2b3ada13e5e6d417d241129364321cb20b02"
   ],
   "js/fleet.js": [
-   12156,
-   "37b5a4dd99e10b1a1341d3eb1be3a61c84a29f35059eb26c8a2618651d6ee833"
+   12167,
+   "2b14d98bd477432fb9cc4704da55f06bb0b8344a75b74b6169fc9e6a730e831d"
   ],
   "js/fleetview.js": [
    7938,
@@ -71,16 +71,16 @@
    "19cbfe9eccc2f2946a1fbcbe0bf12844762370d54e2c11fb95c6130ecccd33a2"
   ],
   "js/host.js": [
-   920,
-   "9dd3c9a3d3eeb48fa4a216bc9b81ea4066d0ac3aee855ff459e28d220415088b"
+   935,
+   "b8a71b028750872736bf520c7f804352b1b42f45a4acac34c9fa818f41672a2e"
   ],
   "js/isles.js": [
-   9675,
-   "4257aca685298adf5496bd0be96c15c3f72ad56fdaf03a69a89a0ad8d447dd71"
+   9884,
+   "b91a507239dd372f892ac606c87420a1ab9b91e4a02b53e42c8b94f0b38a781d"
   ],
   "js/isleview.js": [
-   16042,
-   "35f037b8489a586f36ed4ae8ff1e087a7e70ea432afcdb2db17e1bce9514b509"
+   20473,
+   "15f5cf476723ccea1069b037d339ba1f5c7fc46d4e0701bb553c1b71f7169e6a"
   ],
   "js/land.js": [
    23797,
@@ -91,8 +91,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   54247,
-   "9a19e9c529402ac311a9db48c3f613cb5c8361bc713408dc8c618c69645c16fc"
+   54956,
+   "5872c246baec2885f4aa47d0c3242f4e2a78402cf2ba52c8dbfad45158e4315b"
   ],
   "js/misshop.js": [
    9692,
@@ -123,16 +123,20 @@
    "e329b23aed5f088442a342f82b1e079bc63f07b1bb27c63052693d33ebd80a25"
   ],
   "js/sim.js": [
-   240292,
-   "34ecfabc9eb267a3bba986470081138ae68fa01725210613672671e3505c1efe"
+   240527,
+   "9a57f076131c787d370a91c213e2c6713c502240522578ef1afa4f2a99c7c68e"
   ],
   "js/start.js": [
    5450,
    "572bfb8aa2e0efdf07d6e3a8cbc9c68822cdd593fdddd34f4366e6a9b4d281e5"
   ],
   "js/survival.js": [
-   53742,
-   "b3da3f3c23d3645a2f94bbe18e65ad48c2a9f6b853ac3f12fa4ffa2c9ed885e8"
+   53767,
+   "2e3cc013814c1db6a2c7c0c3c753cf79e8a0e6ab0c736a4155a889a6ac7a27d8"
+  ],
+  "js/unbroken.js": [
+   20302,
+   "db46607f4ee5f45cb9cf11ca3b58f4022ee85324af557b65ce078f51e22a2978"
   ],
   "js/warnings.js": [
    12149,

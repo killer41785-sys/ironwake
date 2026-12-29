@@ -15,8 +15,9 @@ const PLACES = [
   { n: 'Trader\'s Rest', kind: 'trade', x: 4100, z: -900, r: 380, top: 48, port: -Math.PI / 2 },
   { n: 'Black Skerry', kind: 'pirate', x: -2300, z: 4100, r: 500, top: 95, port: Math.PI },
   { n: 'Gull Rock', kind: 'rock', x: -3700, z: -1500, r: 240, top: 38 },
-  { n: 'The Anvil', kind: 'rock', x: 500, z: 400, r: 300, top: 70 },
-  { n: 'Long Sand', kind: 'rock', x: 3300, z: 3000, r: 330, top: 14 }];
+  { n: 'The Anvil', kind: 'post', x: 500, z: 400, r: 300, top: 70, port: Math.PI / 2 },
+  { n: 'Long Sand', kind: 'post', x: 3300, z: 3000, r: 330, top: 14, port: Math.PI },
+  { n: 'Fort Resolute', kind: 'fort', x: -4900, z: 4300, r: 420, top: 88, port: Math.PI * .75 }]; // new places go at the end: the seed moves the others the same way as before
 const WRECKS = ['Coal carrier', 'Old gunboat', 'Lost freighter', 'Sunken ferry', 'Wrecked trawler', 'Iron barge', 'Broken tanker', 'Burnt-out corvette'];
 class Region {
   constructor(seed) { this.seed = seed | 0 || 1; const r = rng(this.seed), near = (v, d) => Math.round(v + (r() - .5) * d);
