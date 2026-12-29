@@ -10,7 +10,8 @@ class FarSurvival { // the team's materials and what floats about. Building goes
 }
 for (const k of ['cap', 'bill', 'lost', 'swapCost', 'buyCost', 'canBuy', 'noBack', 'short', 'swapPrice', 'backPrice', 'backCost', 'purse']) FarSurvival.prototype[k] = IW.Survival.prototype[k];
 class FarCampaign extends FarSurvival { // what the host tells about the campaign: view() in js/campaign.js
-  constructor(W, c) { super(W); this.camp = true; this.fog = IW.unpackFog(c.fg); this.now = { st: [0, 0, 0], h: [0, 0, 0], cap: 0, port: 1, busy: '', ag: 0, near: 1, dk: '', D: [], S: [], P: 0, un: { w: 0, won: 0, fl: 0, B: [], F: [] } }; }
+  constructor(W, c) { super(W); this.camp = true; this.fog = IW.unpackFog(c.fg); this.now = { st: [0, 0, 0], h: [0, 0, 0], cap: 0, port: 1, busy: '', ag: 0, near: 1, dk: '', D: [], S: [], P: 0, un: { w: 0, won: 0, fl: 0, B: [], F: [] }, tr: { m: 0, rp: 0, C: [] } }; }
+  accept(id) { return this.ask('accept', { id }); } drop(id) { return this.ask('drop', { id }); } deal(i, q) { return this.ask('deal', { i, q }); }
   dock() { return this.ask('dock'); } serve(w) { return this.ask('serve', { w }); }
   view() { return this.now; } atHome() { return !this.now.P; } inPort() { return !!this.now.port; } purse() { const v = this.now; return v.port ? v.st.map((q, i) => q + v.h[i]) : v.h; }
 }

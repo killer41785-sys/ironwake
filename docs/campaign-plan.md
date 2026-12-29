@@ -102,3 +102,13 @@ Each step is playable, tested, and shown to it2 before the next.
 - Research costs **time and materials**, not only points.
 - No always-on world: a game is an instance that exists while someone plays it. It opens when a player starts it and closes when the last one leaves. Campaign progress is saved.
 - it2 said "Start on step 1".
+
+## Step 3 as built (1.62, 2026-12-29)
+
+Rules in `js/trade.js` (no graphics), the window in `js/tradeview.js`. Tests: `tests/trade.cjs`, `tests/trade-page.cjs`.
+
+- Money is **crowns**. A new campaign starts with 300. The team shares crowns, research points and contracts. Research points are only counted for now; step 4 spends them.
+- Every port (home, Trader's Rest, captured outposts) offers one contract of each kind. The team can run 3 at once.
+- **Salvage:** the client gets 60% of the cargo, the ship keeps the rest. **Delivery:** crates take room in the hold and there is a time limit; losing the ship loses the crates. **Bounty:** a named pirate, paid as soon as it sinks.
+- **Trader's Rest** buys and sells steel, machinery and chemicals, straight to and from the hold. It buys at about half its own price or less.
+- **Pirates that sail about:** 3 bands, replaced 4 minutes after one is beaten. Stronger farther from home and as the team's ships get stronger. They stay away from home, Trader's Rest and captured outposts.
