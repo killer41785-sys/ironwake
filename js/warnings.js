@@ -57,6 +57,7 @@ const LIST = [
   [/^Too many fuel/, (r, B, pick) => pick(b => b.t === id('mkfuel'))],
   [/^The ammo converter/, (r, B, pick) => pick(b => b.t === id('mkammo'))],
   [/^The fuel converter/, (r, B, pick) => pick(b => b.t === id('mkfuel'))],
+  [/^A large launcher needs a full/, r => r.launchers.half],
   [/^A launcher has no launch tube/, r => r.launchers.filter(l => !l.n).map(l => l.bi)],
   [/does not fit its/, r => r.launchers.filter(l => l.n && l.long && !l.hang).flatMap(l => [l.bi, ...l.tubes])],
   [/^Torpedoes cannot be launched/, r => r.launchers.filter(l => l.g.k && l.dir === 4).flatMap(l => [l.bi, ...l.tubes])],

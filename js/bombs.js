@@ -73,7 +73,7 @@ function struck(W, m, h) { // it hit a ship
   W.strike(m, h); if (g.kids) { s.v = h.n.map(c => c * 14); s.p = h.p.map((c, i) => c + h.n[i] * .6); W.open(s, 14, true); }
 }
 /* ---------- mounts and bays ---------- */
-const isHang = t => t === MOUNT || t === BAY, holds = t => t === 62 || isHang(t);
+const isHang = t => t === MOUNT || t === BAY, holds = t => !!T[t].lau || isHang(t);
 /* every mount, and every bay: blocks that touch are one bay. Each comes out as a launcher, so firing, resupply, saves and co-op treat it like one.
    slots = where each one hangs, the last goes first */
 function findHangs(blocks, grid) {
