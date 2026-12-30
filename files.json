@@ -1,5 +1,5 @@
 {
- "version": "1.70",
+ "version": "1.71",
  "app": 1,
  "files": {
   "index.html": [
@@ -7,8 +7,8 @@
    "a13f980d910c938b7793e708309a26d2619ed88b0f1ac07e45e7830d7f4e14a1"
   ],
   "js/air.js": [
-   18873,
-   "7300266b0b05285812d680d50ff7418ff2989005ec95763ea0140575f9de9e04"
+   20556,
+   "acf5d000d4f16d9ecef0aa026c2c016bf08d4d29ea408d506c3579a526fc7c4e"
   ],
   "js/airview.js": [
    9553,
@@ -47,8 +47,8 @@
    "ff6fb1a4adb795697ac3659c8c4ae176c2f7773554225df4e7b08c6ca90982ce"
   ],
   "js/designs.js": [
-   69948,
-   "746acad3cec9a9e11d48a7d625a5527857bdef1343cabc3c4d07b318d22bf154"
+   70129,
+   "edc19eb363a275f09c422295d2366054f5baf133e5ed0118ac777a8fa336b44b"
   ],
   "js/dock.js": [
    5126,
@@ -59,8 +59,8 @@
    "c566fb75be6c9279f21e0b672c0d2b3ada13e5e6d417d241129364321cb20b02"
   ],
   "js/factions.js": [
-   14425,
-   "75d07d6692255bd2482b00251b163b8dfee52c7598a1a6636d439f63a59da0f3"
+   28210,
+   "a5a3bc29b1cc55ace0e00f7facfd7399816290314f0456dabb08e1364ff9d4ec"
   ],
   "js/fleet.js": [
    12167,
@@ -71,8 +71,8 @@
    "4ac5ee69b4c6da952b3fee67f9778b2bc8c80a9fc7bcdd18396ae51948d9be20"
   ],
   "js/hitcam.js": [
-   9361,
-   "19cbfe9eccc2f2946a1fbcbe0bf12844762370d54e2c11fb95c6130ecccd33a2"
+   9371,
+   "0750038d4fc8122b25a6c9221ba33152919a999cfbaeeecf07adaf6b1273df6a"
   ],
   "js/host.js": [
    962,
@@ -95,8 +95,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   58985,
-   "796b25b4bf159a700408bba345467c510214cd4085e7d9c4b32d3744481f76c7"
+   59369,
+   "938cd4d012db8f4a2bff641eed6f924cb32fd30b77324cd1061e079e67d04d05"
   ],
   "js/misshop.js": [
    9913,
@@ -111,8 +111,8 @@
    "5dad32fa9db49e0e1e06b8a87e050a01f8e8b7f122e9e511c54d9759afb75812"
   ],
   "js/render.js": [
-   81937,
-   "e2abf21ca6a5043280504eb9ac480d32d599c86282b7e936838130dabf2b6e8b"
+   82044,
+   "33be23da0468988f37376d89f89f6ff9c612b19262487315085af040c567e700"
   ],
   "js/replay.js": [
    12389,
@@ -131,8 +131,8 @@
    "9369222e09ce1999e514d52481919cee72285914100fe097af89fbb8e10b8a96"
   ],
   "js/sim.js": [
-   253242,
-   "2efa0f3db7aff13ddd664b1e387bd7314f92a9f3b4748abe70f133fa2c17f5a8"
+   253784,
+   "06a1b9afb6c11bcf012fcd9e2f3d55af09fefc031636c6361a18439ab9edbc8f"
   ],
   "js/start.js": [
    5450,
@@ -163,8 +163,8 @@
    "40df409dc199bfcb1f0437c58038373cbee4b5aff91f57bbb1a65a712090d280"
   ],
   "js/yard.js": [
-   114641,
-   "ff57b96961fa12f9f41978195d4423a33658a64eedc5337fde45828fdfbc72f6"
+   114679,
+   "6817251f426a1a7da951c7fd329e49fbef8aa5127358d63bb8e3605fd47edf06"
   ],
   "style.css": [
    32436,

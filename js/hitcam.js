@@ -1,7 +1,7 @@
 /* The hit camera: a small window that shows what your shells did inside the ship they hit. The world keeps the record (World.camHit in js/sim.js);
    this only draws it: the hull see-through, the machinery solid, damage orange, what was destroyed red. */
 {
-const IW = globalThis.IW, { T, DIRS, cid, inGrid, clamp } = IW, V3 = THREE.Vector3, HULL = new Set(['wood', 'cork', 'alloy', 'steel', 'armor', 'cabin', 'rubber']), hull = t => HULL.has(T[t].mat || T[t].key);
+const IW = globalThis.IW, { T, DIRS, cid, inGrid, clamp } = IW, V3 = THREE.Vector3, HULL = new Set(['wood', 'cork', 'alloy', 'steel', 'armor', 'cabin', 'rubber', 'fabric']), hull = t => HULL.has(T[t].mat || T[t].key);
 const FLY = .55, STAY = 4.2, SAY = { pen: 'Penetration', heat: 'Hit', hesh: 'Hit', he: 'Hit', stop: 'Armour held', ricochet: 'Ricochet' }, box = new THREE.BoxGeometry(.98, .98, .98), clear = new THREE.Color();
 class HitCam {
   constructor(stage) {
