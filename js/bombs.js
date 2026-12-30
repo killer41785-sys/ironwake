@@ -108,7 +108,7 @@ function hangStep(s, dt) {
   let can = 350; for (const l of s.launchers) { if (!l.hang || l.long || l.left >= l.max) continue; const kg = Math.min(can, from.ammo); if (kg <= 0) break; from.ammo -= kg; can -= kg; l.fill = (l.fill || 0) + kg; while (l.fill >= l.g.kg && l.left < l.max) { l.fill -= l.g.kg; l.left++; s.dirty = true; } }
 }
 /* hang a full load again, for a new try on the test field */
-function rearm(s) { for (const l of s.launchers) if (l.hang) { l.left = l.max; l.cd = 0; } s.dirty = true; }
+function rearm(s) { for (const l of s.launchers) if (l.hang) { l.left = l.max; l.cd = 0; } for (const d of s.devs || []) if (d.max) { d.v.left = d.max; d.v.cd = 0; } s.dirty = true; }
 Object.assign(IW, { picked, leadOf, NEARBY, NOSES, TAILS, BFUZES, BRECIPES, bombSpec, bombStats, bombTag, bombPen, bombFall, fallBomb, fallStep, findHangs, loadHangs, hangState, hangEnd, hangStep, isHang, holds, kindOf, rearm, HANGMAX: STRONG });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,10 +1,10 @@
 {
- "version": "1.74",
+ "version": "1.75",
  "app": 1,
  "files": {
   "index.html": [
-   8639,
-   "6ef4f476bf5f8e7d5e4899398b037165419daeddefc2b2e39471f3e945b2e472"
+   9358,
+   "2c7b30c15d304e0527b04f0bcbf3cca8578007aa17885dd8857f034078cecc38"
   ],
   "js/air.js": [
    20556,
@@ -14,13 +14,21 @@
    9553,
    "a2af6d3bcd967250051d38f3aa239e7af1ea2637e1d2cb5788a218684629effd"
   ],
+  "js/arms.js": [
+   31394,
+   "a86ad39132b1243fdaa10b1787a6a8a92598465e9d3dfe0f4c066a55d2c08dce"
+  ],
+  "js/armview.js": [
+   19301,
+   "d853a1dac7be97f7be087a26a2b92e4e97401200ca5a7d252146334cb09c28ab"
+  ],
   "js/battle.js": [
-   94555,
-   "ea89e2c5099f3793871b499a29cedcc37b7fe68e4792aeb708b4eab3a1abe144"
+   97644,
+   "d63fb0ace60a9b571187a0c2b608925aa74e57cd4048c0bf1b24f26f039ae66b"
   ],
   "js/bombs.js": [
-   18525,
-   "079efa16a4e5c1ba45d46ef3b76942e99c787589d9191e8b4fc4d26ebe274b68"
+   18600,
+   "a622be601a79dad62f1ade76ec14476ff6a8f6541e7a761532e5ab34ab19e188"
   ],
   "js/bombshop.js": [
    8067,
@@ -43,8 +51,8 @@
    "62b927fcc336a33a3d00e198565bcc3204cf58260138db37115e8fd796ae12d8"
   ],
   "js/coop.js": [
-   29341,
-   "ff6fb1a4adb795697ac3659c8c4ae176c2f7773554225df4e7b08c6ca90982ce"
+   29761,
+   "15548a36351c412e56b8e70beed250a608e008310d6c31a881fed74906276671"
   ],
   "js/designs.js": [
    70129,
@@ -75,8 +83,8 @@
    "0750038d4fc8122b25a6c9221ba33152919a999cfbaeeecf07adaf6b1273df6a"
   ],
   "js/host.js": [
-   962,
-   "6f249d256932a91baa1b4c03c6e241a2a245580537b4bbcb51e8302428088c15"
+   997,
+   "fe903f94b440669efedbeb0ea16d6d3c589a3f74ebcd5f63f512565c9193ca95"
   ],
   "js/isles.js": [
    9884,
@@ -94,9 +102,21 @@
    20567,
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
+  "js/laser.js": [
+   7325,
+   "5ed0ff34aa97aa227920e523e4cbd52a1a776422c2d40601d795e26d2ea4c3a6"
+  ],
   "js/main.js": [
-   60820,
-   "a38b3284b0f624dc9f62cadc9b99ca2ad9e20bef3cf18c811a0c45a1598e6a65"
+   63516,
+   "65ce22a34f6006c63461a23d4a657bc743619957289d4e3e3ba352d87caffb9e"
+  ],
+  "js/mines.js": [
+   14634,
+   "1644e82146459fb7d1aa5a44ba2bbc52032e7ff1e9fdc60a9d6939fc52730e6e"
+  ],
+  "js/mineview.js": [
+   5391,
+   "f1d946c5b4d12e1e3513436016aee58b167f7838b6c31fd2a404a60692d31258"
   ],
   "js/misshop.js": [
    9913,
@@ -111,16 +131,16 @@
    "5dad32fa9db49e0e1e06b8a87e050a01f8e8b7f122e9e511c54d9759afb75812"
   ],
   "js/render.js": [
-   83676,
-   "0e56a1b6414c6d1ed665769f00389e3324ba80f80f51ec4b5d9ec82943c368a8"
+   89699,
+   "3fa1430f44c0d38a596d87a8e9d4a81e2579ad9852b7375a274cb5eb84260123"
   ],
   "js/replay.js": [
    12389,
    "090f142c5f888baedeb06080b8adb8a276ecda0deebcbc55e36a36490f3501a0"
   ],
   "js/room.js": [
-   28395,
-   "34f3838c6db2ecd88de2cc460833fb8875e1bee63f746564c53678f2657fdeee"
+   28744,
+   "740a5bb6ffda696cf07833428c17078bf567d4fafa48693374163bb0a2ff06fd"
   ],
   "js/settings.js": [
    3485,
@@ -131,16 +151,16 @@
    "9369222e09ce1999e514d52481919cee72285914100fe097af89fbb8e10b8a96"
   ],
   "js/sim.js": [
-   257140,
-   "b5a331c0325aeae323aa9b8805745ec591cb56a70347022c231642eee9086900"
+   267495,
+   "acd8e9d13b001fb73748401367a22581b997b7f0e3b1cdc3ad55eaf3caa6395a"
   ],
   "js/start.js": [
    5450,
    "572bfb8aa2e0efdf07d6e3a8cbc9c68822cdd593fdddd34f4366e6a9b4d281e5"
   ],
   "js/survival.js": [
-   55063,
-   "0ffab185aabf07f6b5df7443cbf6d38b07fd01c46c1a8c217b7e5261032f387f"
+   55278,
+   "15ab9a392fe00268df9da75592a79775887aebcb8a7c3493b1d9c0bbe228c6d6"
   ],
   "js/trade.js": [
    16136,
@@ -155,16 +175,16 @@
    "a96d20dd944ade00b3caea10a7e6e33011702df0161e2b5f721448f5239b3a12"
   ],
   "js/warnings.js": [
-   12210,
-   "ff57abab17db7102946f542499474bfc34d26afd445ea65d8f1286ee588efd83"
+   13244,
+   "a51b5a7fe64c9d4b1e24ce83ff0a713f7d179ce504e9b787d2cc3c4de9203bfa"
   ],
   "js/workshop.js": [
    28562,
    "40df409dc199bfcb1f0437c58038373cbee4b5aff91f57bbb1a65a712090d280"
   ],
   "js/yard.js": [
-   115369,
-   "584b97237d0fddc55ed106786a947a937651b7c481a7fd7e96a375b5bde5617e"
+   117751,
+   "5e265b4b49a66b8f931c294f7cdc0ac7940c6df0bcfbdd61c680331aeaa40d5d"
   ],
   "style.css": [
    33119,
