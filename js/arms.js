@@ -27,9 +27,9 @@ const KINDS = Object.keys(ARMS), foe = (s, q) => q.team !== s.team && !q.dead &&
 const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73;
 const ground = (W, x, z) => W.land ? W.land.h(x, z) : W.isles ? W.isles.h(x, z) : -1e9;
 /* the device for a block, for devsOf in mines.js */
-function armOf(s, b, bi, no) { const k = T[b.t].dev, g = ARMS[k], v = b.dv || (b.dv = { left: g.max && !s.supply ? g.max : 0, cd: 0, at: 0, fill: 0 }); return { bi, b, v, k, g, arm: 1, max: g.max || 0, wrong: k === 'hog' && no() || k === 'clus' && !IW.canDo({ blocks: s.b.filter(q => q.alive) }).fly, state: 'ready' }; }
+function armOf(s, b, bi, no) { const k = T[b.t].dev, g = ARMS[k], v = b.dv || (b.dv = { left: g.max && !s.supply ? g.max : 0, cd: 0, at: 0, fill: 0 }); return { bi, b, v, k, g, arm: 1, max: g.max || 0, wrong: k === 'hog' && no() || k === 'clus' && !IW.canDo({ blocks: s.b.filter(q => q.alive) }).fly || !!IW.idleWay(b), state: 'ready' }; }
 /* where it points, as three directions in the world: ahead, to its left, up */
-function face(s, b) { const d = DIRS[(b.r || 0) & 3]; let x = d[0], z = d[2]; if (b.grp >= 0) { const a = s.turn(b.grp, b.x, b.z), c = s.turn(b.grp, b.x + x, b.z + z); x = c[0] - a[0]; z = c[1] - a[1]; } return [s.dirW([x, 0, z]), s.dirW([z, 0, -x]), s.dirW([0, 1, 0])]; }
+function face(s, b) { const M = IW.oriOf(b); return [2, 0, 1].map(i => { const v = [M[i], M[i + 3], M[i + 6]]; return s.dirW(b.grp >= 0 ? s.turnD(b.grp, v) : v); }); }
 /* turns towards a direction as far as it can. -> [direction, how many degrees it falls short] */
 function swing(s, d, u) {
   const g = d.g, F = face(s, d.b), dot = a => a[0] * u[0] + a[1] * u[1] + a[2] * u[2], f = dot(F[0]), l = dot(F[1]), h = dot(F[2]), yaw = Math.atan2(l, f), up = Math.atan2(h, Math.hypot(f, l)), y = clamp(yaw, -g.side * RAD, g.side * RAD), p = clamp(up, -(g.down || 10) * RAD, (g.up || 70) * RAD), c = Math.cos(p), k = [Math.cos(y) * c, Math.sin(y) * c, Math.sin(p)];
@@ -149,7 +149,7 @@ function flyDrone(W, m, dt) {
 /* the spikes of A that run into B: each tears a deep, narrow hole where it points, whatever the plate, once in a while. mu = the mass behind it, in kg. The world calls this when two vehicles touch */
 function ramHits(W, A, B, mu) {
   const L = (A.rams || []).filter(b => b.alive && b.grp < 0 && !(b.rt > W.time)); if (!L.length || A.dead) return; const H = [];
-  for (const b of L) { const u = A.dirW(DIRS[(b.r || 0) & 3]), p = A.toWorld(b.x, b.y, b.z), tip = p.map((c, i) => c + u[i] * .9), a = A.velAt(p), c = B.velAt(p), v = u.reduce((q, n, i) => q + n * (a[i] - c[i]), 0); if (v < RAM.least || B.nearAt(tip) > 1.3) continue; H.push([b, u, tip, v]); }
+  for (const b of L) { const u = A.dirW(DIRS[b.r || 0]), p = A.toWorld(b.x, b.y, b.z), tip = p.map((c, i) => c + u[i] * .9), a = A.velAt(p), c = B.velAt(p), v = u.reduce((q, n, i) => q + n * (a[i] - c[i]), 0); if (v < RAM.least || B.nearAt(tip) > 1.3) continue; H.push([b, u, tip, v]); }
   if (!H.length) return; const k = clamp(Math.cbrt(mu / 5e4), .4, 2) / Math.sqrt(H.length), R0 = W.rec; A.spiked = W.time; if (B.isPlayer) W.rec = W.blow(B, A, null, H[0][2]); let top = 0;
   for (const [b, u, p, v] of H) { b.rt = W.time + RAM.every; top = Math.max(top, v); const D = RAM.dmg * v * k, deep = Math.min(RAM.most, RAM.deep + RAM.more * v * k), l = B.toLocal(p), n = B.dirL(u), T0 = []; B.b.forEach((q, i) => { if (!q.alive || q.grp >= 0) return; const x = q.x - l[0], y = q.y - l[1], z = q.z - l[2], f = x * n[0] + y * n[1] + z * n[2]; if (f < -1.5 || f > deep) return; const w = Math.sqrt(Math.max(0, x * x + y * y + z * z - f * f)); if (w < RAM.wide) T0.push([i, D * (1 - .6 * Math.max(0, f) / deep) * (1 - .4 * w / RAM.wide) * 160 / (110 + T[q.t].armor)]); }); for (const [i, d] of T0) B.hurt(i, d, A); }
   W.rec = R0; A.hits = (A.hits || 0) + 1; W.events.push({ k: 'spike', ship: A, s: B, p: H[0][2], v: top });

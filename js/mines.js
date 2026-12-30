@@ -14,15 +14,15 @@ const winchesOf = (s, b) => DIRS.filter(d => { const j = at(s.grid, b.x + d[0], 
 const notBoat = B => { const c = IW.canDo({ blocks: B }); return c.fly || c.drive; };
 /* the mine layers and hooks of a ship, after every change to it */
 function devsOf(s) {
-  const L = []; let no = null; s.b.forEach((b, bi) => { const t = T[b.t]; if (!t.dev || !b.alive) return; if (IW.ARMS && IW.ARMS[t.dev]) L.push(IW.armOf(s, b, bi, () => no === null ? no = notBoat(s.b) : no)); else if (t.dev === 'mine') { const g = MINES[t.big ? 1 : 0]; if (t.big && no === null) no = notBoat(s.b); const v = b.dv || (b.dv = { left: s.supply ? 0 : g.max, cd: 0, at: 0, fill: 0 }); L.push({ bi, b, v, k: 'mine', big: t.big ? 1 : 0, g, max: g.max, wrong: t.big && no, state: 'ready' }); } else { const v = b.dv || (b.dv = { cd: 0 }); L.push({ bi, b, v, k: 'hook', n: Math.min(HOOK.winches, winchesOf(s, b)), state: 'ready' }); } }); return L;
+  const L = []; let no = null; s.b.forEach((b, bi) => { const t = T[b.t]; if (!t.dev || !b.alive) return; if (IW.ARMS && IW.ARMS[t.dev]) L.push(IW.armOf(s, b, bi, () => no === null ? no = notBoat(s.b) : no)); else if (t.dev === 'mine') { const g = MINES[t.big ? 1 : 0]; if (t.big && no === null) no = notBoat(s.b); const v = b.dv || (b.dv = { left: s.supply ? 0 : g.max, cd: 0, at: 0, fill: 0 }); L.push({ bi, b, v, k: 'mine', big: t.big ? 1 : 0, g, max: g.max, wrong: t.big && no || !!IW.idleWay(b), state: 'ready' }); } else { const v = b.dv || (b.dv = { cd: 0 }); L.push({ bi, b, v, k: 'hook', n: Math.min(HOOK.winches, winchesOf(s, b)), state: 'ready' }); } }); return L;
 }
 const ground = (W, x, z) => W.land ? W.land.h(x, z) : W.isles ? W.isles.h(x, z) : -1e9;
 const foe = (s, q) => q.team !== s.team && !q.dead && !q.gone;
-const spotOf = (s, b) => { if (b.grp < 0 || b.grp === undefined) return s.toWorld(b.x, b.y, b.z); const [x, z] = s.turn(b.grp, b.x, b.z); return s.toWorld(x, b.y, z); };
+const spotOf = (s, b) => { if (b.grp < 0 || b.grp === undefined) return s.toWorld(b.x, b.y, b.z); return s.toWorld(...s.turnP(b.grp, b.x, b.y, b.z)); };
 /* ---------- laying ---------- */
 function lay(s, d) {
   const W = s.world, b = d.b, g = d.g, air = IW.craft && IW.craft(s), B = s.box; let l;
-  if (air) l = [b.x, B[1] - g.r - .3, b.z]; else { const e = DIRS[b.r & 3], x = -e[0], z = -e[2]; l = [x ? (x > 0 ? B[3] : B[0]) + x * (g.r + .4) : b.x, b.y, z ? (z > 0 ? B[5] : B[2]) + z * (g.r + .4) : b.z]; }
+  if (air) l = [b.x, B[1] - g.r - .3, b.z]; else { const e = IW.facing(b), x = -e[0], z = -e[2]; l = e[1] ? [b.x, B[1] - g.r - .3, b.z] : [x ? (x > 0 ? B[3] : B[0]) + x * (g.r + .4) : b.x, b.y, z ? (z > 0 ? B[5] : B[2]) + z * (g.r + .4) : b.z]; }
   const p = s.toWorld(...l), v = s.velAt(p).map(c => air ? c : c * .3), m = { id: nextId++, p, v, big: d.big, g, by: s, team: s.team, t: 0, st: 0, set: 0, boom: 0 }; W.mines.push(m); d.v.left--; d.v.cd = g.every; d.v.at = W.time; W.minesNew = 1; W.events.push({ k: 'mlay', ship: s, p: p.slice(), big: d.big });
   const mine = W.mines.filter(q => q.by === s && q.big === d.big); if (mine.length > g.live) W.mines.splice(W.mines.indexOf(mine[0]), 1); return m;
 }

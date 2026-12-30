@@ -54,6 +54,6 @@ function captain(s, dt) {
 /* put a vehicle where its kind belongs: in the air, on the ground, or leave it on the water */
 function place(s, x, z, heading) { if (craft(s)) { IW.airPlace(s, x, z, base(s.world, x, z) + Math.max(1, s.fc.alt) * 50, heading); return 'air'; } if (s.world.land) { IW.landPlace(s, x, z, heading); return 'land'; } return 'sea'; }
 /* what a design can do, before it is built: fly, drive, sail */
-const canDo = d => { const B = d.blocks, has = f => B.some(f), rot = has(b => b.t === 160), fly = rot || has(b => b.t === 157 || b.t === 158) && has(b => b.t === 159 || b.t === 162), sail = has(b => b.t === 14 || b.t === 61), drive = has(b => b.t >= 152 && b.t < 156); return { fly, sail, drive: drive && !sail, sea: fly || sail || !drive, land: fly || drive }; };
+const canDo = d => { const B = d.blocks, has = f => B.some(f), rot = has(b => b.t === 160 && !b.r), fly = rot || has(b => b.t === 157 || b.t === 158) && has(b => b.t === 159 || b.t === 162 || b.t === 160), sail = has(b => b.t === 14 || b.t === 61), drive = has(b => b.t >= 152 && b.t < 156 && !(b.r > 3)); return { fly, sail, drive: drive && !sail, sea: fly || sail || !drive, land: fly || drive }; };
 Object.assign(IW, { goTo, steerTo: steer, JOBS, captain, craft, place, canDo, heliOf });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
