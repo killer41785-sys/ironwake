@@ -1,5 +1,5 @@
 {
- "version": "1.66",
+ "version": "1.67",
  "app": 1,
  "files": {
   "index.html": [
@@ -91,8 +91,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   56821,
-   "ac1ce37cd5d31a88b5540a8ea35ec302f9fe7d132575fb03dd962ebd07381311"
+   57107,
+   "e6ea6ba14516dd9e7b3dfc01702c5a1e6256316152f14e58cdcc15834cb92fa7"
   ],
   "js/misshop.js": [
    9692,
@@ -127,8 +127,8 @@
    "9369222e09ce1999e514d52481919cee72285914100fe097af89fbb8e10b8a96"
   ],
   "js/sim.js": [
-   247228,
-   "320bb22973363d283d2be2a5cf614d608cf7434ef8fced15ca50d7ebabf9c66f"
+   247524,
+   "38c78776c448aa392e5f41164474d0c842c74f473df61cfa537ed5c505b16815"
   ],
   "js/start.js": [
    5450,
