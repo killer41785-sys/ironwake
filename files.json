@@ -1,10 +1,10 @@
 {
- "version": "1.71",
+ "version": "1.73",
  "app": 1,
  "files": {
   "index.html": [
-   8570,
-   "a13f980d910c938b7793e708309a26d2619ed88b0f1ac07e45e7830d7f4e14a1"
+   8639,
+   "6ef4f476bf5f8e7d5e4899398b037165419daeddefc2b2e39471f3e945b2e472"
   ],
   "js/air.js": [
    20556,
@@ -15,8 +15,8 @@
    "a2af6d3bcd967250051d38f3aa239e7af1ea2637e1d2cb5788a218684629effd"
   ],
   "js/battle.js": [
-   91360,
-   "05a326fc63e7b4265599caf38bdeefaff485eb247812d6af0a4919d06186f59f"
+   94512,
+   "d40ae42a01f78503c3f4432bcf35092dea1c4a922fc2c8c30edd18204631dc07"
   ],
   "js/bombs.js": [
    18525,
@@ -59,8 +59,8 @@
    "c566fb75be6c9279f21e0b672c0d2b3ada13e5e6d417d241129364321cb20b02"
   ],
   "js/factions.js": [
-   28210,
-   "a5a3bc29b1cc55ace0e00f7facfd7399816290314f0456dabb08e1364ff9d4ec"
+   36921,
+   "9d7f2e284c1eca196a0c9816f524f69f241c03677f86e648ee70c62cf12983f9"
   ],
   "js/fleet.js": [
    12167,
@@ -95,8 +95,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   59369,
-   "938cd4d012db8f4a2bff641eed6f924cb32fd30b77324cd1061e079e67d04d05"
+   60350,
+   "6f8f5858c02700e1401a209ccf7b5b1daaf355d42a9c49dac7e1e33a43cce737"
   ],
   "js/misshop.js": [
    9913,
@@ -111,8 +111,8 @@
    "5dad32fa9db49e0e1e06b8a87e050a01f8e8b7f122e9e511c54d9759afb75812"
   ],
   "js/render.js": [
-   82044,
-   "33be23da0468988f37376d89f89f6ff9c612b19262487315085af040c567e700"
+   83675,
+   "9975ca0471b08bc8e66fa5d600d7d15f1fbb4e8f8e23b01688d78d5ec453556d"
   ],
   "js/replay.js": [
    12389,
@@ -131,8 +131,8 @@
    "9369222e09ce1999e514d52481919cee72285914100fe097af89fbb8e10b8a96"
   ],
   "js/sim.js": [
-   253784,
-   "06a1b9afb6c11bcf012fcd9e2f3d55af09fefc031636c6361a18439ab9edbc8f"
+   256688,
+   "8243e0d798c76764ab3097c3ab18454d5fa2db07abe1705dcae7737b5d2fe69c"
   ],
   "js/start.js": [
    5450,
@@ -163,12 +163,12 @@
    "40df409dc199bfcb1f0437c58038373cbee4b5aff91f57bbb1a65a712090d280"
   ],
   "js/yard.js": [
-   114679,
-   "6817251f426a1a7da951c7fd329e49fbef8aa5127358d63bb8e3605fd47edf06"
+   115297,
+   "434e2a797bd2842e13d0205fc5bcf5c941dacf58647d310dcae3fe3845e4c3d3"
   ],
   "style.css": [
-   32436,
-   "d4da7e55a98a834836e6a7e80e2e503246ecb4b44a9cc5c778c410bf93874e07"
+   33119,
+   "e8ac8409a694c796583a58bbb0b5f45e5a8548f799485a9437926abc1d0c2283"
   ],
   "vendor/OFL.txt": [
    4488,
