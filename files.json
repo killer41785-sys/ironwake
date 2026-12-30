@@ -1,5 +1,5 @@
 {
- "version": "1.73",
+ "version": "1.74",
  "app": 1,
  "files": {
   "index.html": [
@@ -15,8 +15,8 @@
    "a2af6d3bcd967250051d38f3aa239e7af1ea2637e1d2cb5788a218684629effd"
   ],
   "js/battle.js": [
-   94512,
-   "d40ae42a01f78503c3f4432bcf35092dea1c4a922fc2c8c30edd18204631dc07"
+   94555,
+   "ea89e2c5099f3793871b499a29cedcc37b7fe68e4792aeb708b4eab3a1abe144"
   ],
   "js/bombs.js": [
    18525,
@@ -59,12 +59,12 @@
    "c566fb75be6c9279f21e0b672c0d2b3ada13e5e6d417d241129364321cb20b02"
   ],
   "js/factions.js": [
-   36921,
-   "9d7f2e284c1eca196a0c9816f524f69f241c03677f86e648ee70c62cf12983f9"
+   44358,
+   "f933c08c620799c047e6892031b7627c5a6a911d4585d104a830def685b3245c"
   ],
   "js/fleet.js": [
-   12167,
-   "2b14d98bd477432fb9cc4704da55f06bb0b8344a75b74b6169fc9e6a730e831d"
+   14330,
+   "5c0ffbc229ae876ab075f84648c07386959e26134f34313db5076212e1178c2c"
   ],
   "js/fleetview.js": [
    7938,
@@ -95,8 +95,8 @@
    "489e086f5394229e576c5932f65eaba3829445644a0d336baa92152961cbcc97"
   ],
   "js/main.js": [
-   60350,
-   "6f8f5858c02700e1401a209ccf7b5b1daaf355d42a9c49dac7e1e33a43cce737"
+   60820,
+   "a38b3284b0f624dc9f62cadc9b99ca2ad9e20bef3cf18c811a0c45a1598e6a65"
   ],
   "js/misshop.js": [
    9913,
@@ -111,8 +111,8 @@
    "5dad32fa9db49e0e1e06b8a87e050a01f8e8b7f122e9e511c54d9759afb75812"
   ],
   "js/render.js": [
-   83675,
-   "9975ca0471b08bc8e66fa5d600d7d15f1fbb4e8f8e23b01688d78d5ec453556d"
+   83676,
+   "0e56a1b6414c6d1ed665769f00389e3324ba80f80f51ec4b5d9ec82943c368a8"
   ],
   "js/replay.js": [
    12389,
@@ -131,16 +131,16 @@
    "9369222e09ce1999e514d52481919cee72285914100fe097af89fbb8e10b8a96"
   ],
   "js/sim.js": [
-   256688,
-   "8243e0d798c76764ab3097c3ab18454d5fa2db07abe1705dcae7737b5d2fe69c"
+   257140,
+   "b5a331c0325aeae323aa9b8805745ec591cb56a70347022c231642eee9086900"
   ],
   "js/start.js": [
    5450,
    "572bfb8aa2e0efdf07d6e3a8cbc9c68822cdd593fdddd34f4366e6a9b4d281e5"
   ],
   "js/survival.js": [
-   53977,
-   "df1286ba013b8d616d5dc6b7fb89e5a67a72971addacb481ec147bd857939127"
+   55063,
+   "0ffab185aabf07f6b5df7443cbf6d38b07fd01c46c1a8c217b7e5261032f387f"
   ],
   "js/trade.js": [
    16136,
@@ -163,8 +163,8 @@
    "40df409dc199bfcb1f0437c58038373cbee4b5aff91f57bbb1a65a712090d280"
   ],
   "js/yard.js": [
-   115297,
-   "434e2a797bd2842e13d0205fc5bcf5c941dacf58647d310dcae3fe3845e4c3d3"
+   115369,
+   "584b97237d0fddc55ed106786a947a937651b7c481a7fd7e96a375b5bde5617e"
   ],
   "style.css": [
    33119,

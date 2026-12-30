@@ -28,7 +28,9 @@ const CALL = 8, CROWD = 4; // seconds between two radio calls, and how many enem
 const OWN = 6;            // vehicles you may have at once
 const MAKE = 100, WELD = { rate: 30, more: 1.15, walk: 3, group: 4 }; // kg a converter makes in 2 seconds. A welder: strength mended a second, what it costs compared with your own repairs, metres a second, lost blocks put back at a time
 const costs = new Map(), worthOf = n => costs.has(n) ? costs.get(n) : costs.set(n, IW.stock(n).blocks.reduce((a, b) => a + valueOf(b), 0)).get(n);
-const enemiesOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return [...IW.STOCK, ...IW.FLEET].filter(n => worthOf(n) >= L.min && worthOf(n) <= L.max && (level > 1 || n !== 'Wasp missile boat')); }; // homing missiles start in stage 2
+const facOf = level => IW.FACTIONS.filter(f => level > 1 || f.id !== 'dravik'); // the four factions. Their land vehicles never come to sea
+const enemiesOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return [...IW.STOCK, ...IW.FLEET, ...facOf(level).flatMap(IW.facShips)].filter(n => worthOf(n) >= L.min && worthOf(n) <= L.max && (level > 1 || n !== 'Wasp missile boat')); }; // homing missiles start in stage 2
+const flyersOf = level => { const L = LEVELS[Math.min(level, LEVELS.length) - 1]; return facOf(level).flatMap(f => f.air).filter(n => worthOf(n) <= L.max); }, FLY = .25; // the factions' aircraft, and how many of the arrivals are one
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /* What makes each boss a boss. pref = the distance it likes to fight at, tip = what the radio says when it turns up, act = what its captain does on top of an ordinary one, every step */
 const foeOf = s => { let e = null, d = 1e9; for (const q of s.world.ships) if (q.team !== s.team && !q.dead && !q.gone) { const r = Math.hypot(q.pos[0] - s.pos[0], q.pos[2] - s.pos[2]); if (r < d) { d = r; e = q; } } return e && { s: e, d }; };
@@ -132,17 +134,19 @@ class Survival {
   }
   advance() { this.level++; this.kills = 0; this.bosses = 0; this.bossAt = FIRST; this.course = null; this.chart = false; this.loot = this.loot.filter(l => !l.ch); this.t = Math.max(this.t, 30); this.W.events.push({ k: 'stage', level: this.level }); }
   spawn(boss) {
-    const U = this.up(), m = U[Math.random() * U.length | 0] || this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, S = this.stage, limit = this.level === 1 ? 3000 + 1500 * this.beaten : S.min + (S.max - S.min) * (this.kills + 1) / 4 /* small ones first */, can = enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = boss ? S.boss : this.last = pick[Math.random() * pick.length | 0], x = m.pos[0] + Math.sin(a) * d, z = m.pos[2] + Math.cos(a) * d; return this.arrive(name, x, z, a + Math.PI, boss, a);
+    const U = this.up(), m = U[Math.random() * U.length | 0] || this.me, a = Math.random() * Math.PI * 2, d = 1500 + Math.random() * 500, S = this.stage, limit = this.level === 1 ? 3000 + 1500 * this.beaten : S.min + (S.max - S.min) * (this.kills + 1) / 4 /* small ones first */, fly = !boss && this.beaten >= 3 && Math.random() < FLY ? flyersOf(this.level).filter(n => worthOf(n) <= limit) : [], can = fly.length ? fly : enemiesOf(this.level).filter(n => worthOf(n) <= limit), pick = can.filter(n => n !== this.last || can.length < 2), name = boss ? S.boss : this.last = pick[Math.random() * pick.length | 0], x = m.pos[0] + Math.sin(a) * d, z = m.pos[2] + Math.cos(a) * d; return this.arrive(name, x, z, a + Math.PI, boss, a);
   }
   arrive(name, x, z, heading, boss, a) {
-    const s = this.W.add(IW.stock(name), { team: 1, x, z, heading }); s.skill = this.stage.skill; if (boss) { s.boss = true; s.name = 'Boss: ' + name; captain(s); }
+    const s = this.W.add(IW.stock(name), { team: 1, x, z, heading }); s.skill = this.stage.skill; if (IW.craft(s)) { this.after(s); IW.place(s, x, z, heading); } if (boss) { s.boss = true; s.name = 'Boss: ' + name; captain(s); }
     if (a !== undefined) this.W.events.push({ k: 'arrive', ship: s, boss: boss ? 1 : 0, from: COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8] }); else this.W.events.push({ k: 'arrive', ship: s, boss: 0, from: '' }); return s;
   }
+  after(s) { const n = this.up().reduce((a, m) => { const d = Math.hypot(m.pos[0] - s.pos[0], m.pos[2] - s.pos[2]); return !a || d < a.d ? { m, d } : a; }, null); if (n) { s.ward = n.m.id; s.mark = n.m; s.markT = this.W.time; } } // an enemy aircraft comes for the nearest of your ships, and comes back after every pass
   step(dt) {
     const W = this.W, U = this.up(), more = this.players - 1, L = this.stage;
     for (const s of W.ships.slice()) if (s.team) { if (s.dead) { if (s.deadAt === undefined) { s.deadAt = W.time; this.beaten++; if (s.cargo) ; else if (s.boss) { this.bosses++; this.kills = 0; this.bossAt = AGAIN[0] + Math.floor(Math.random() * (AGAIN[1] - AGAIN[0] + 1)); } else { this.kills++; if (this.due()) this.t = Math.min(this.t, 25); } } else if (W.time - s.deadAt > WRECK) this.breakUp(s); } else if (W.tick % 60 === 0 && !s.cargo && U.length && this.near(s.pos).d > AWAY) { W.events.push({ k: 'left', ship: s }); this.remove(s); } }
     for (const m of W.ships) if (!m.team && !m.guest && m.dead && !m.gone && !m.paid) { if (m.sunkAt === undefined) m.sunkAt = W.time; else if (W.time - m.sunkAt > WRECK) this.scatter(m); } /* a lost ship of yours: everything it was worth, for whoever picks it up */
     for (const m of this.crew.slice()) if (m.dead && m !== this.me && !m.own && !m.gone && (m.bought || this.spare)) { if (m.deadAt === undefined) m.deadAt = W.time; else if (W.time - m.deadAt > WRECK) { this.breakUp(m); this.crew.splice(this.crew.indexOf(m), 1); } } // one of your own went down, and is cleared away
+    if (W.tick % 60 === 0) for (const s of W.ships) if (s.team === 1 && !s.dead && !s.task && !s.cargo && !s.fac && IW.craft(s)) this.after(s);
     if (W.tick % 60 === 0) for (const m of U) if (IW.craft && IW.craft(m)) this.tank(m);
     for (const m of U) { if (W.tick % 120 === 0) this.convert(m); crew(this, m, dt); }
     if (U.length) {
@@ -286,6 +290,6 @@ Ship.prototype.refit = function (add) { // put new blocks on a living ship and w
   if (this.guns.length) this.pref = clamp(280 + this.mainCal * 3.6, 350, 1500); return b.slice(b.length - add.length);
 };
 const step = World.prototype.step; World.prototype.step = function (dt) { step.call(this, dt); if (this.survival) this.survival.step(dt); };
-Object.assign(IW, { priceOf, matKind: kindOf, crew, worthOf, WELD, compassOf: a => COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8], COMEBACK, BOSSTIP: n => (BOSSES[n] || { tip: '' }).tip, Survival, keepRun, loadRun, keepSea, loadSea, keepShip, putShip, enemiesOf, PRICE, START, REACH, OWNMAX: OWN, STAGES: LEVELS.length, WEST, FIRSTBOSS: FIRST });
+Object.assign(IW, { priceOf, matKind: kindOf, crew, worthOf, WELD, compassOf: a => COMPASS[Math.round(((-a * 180 / Math.PI + 720) % 360) / 45) % 8], COMEBACK, BOSSTIP: n => (BOSSES[n] || { tip: '' }).tip, Survival, keepRun, loadRun, keepSea, loadSea, keepShip, putShip, enemiesOf, flyersOf, PRICE, START, REACH, OWNMAX: OWN, STAGES: LEVELS.length, WEST, FIRSTBOSS: FIRST });
 if (typeof module !== 'undefined') module.exports = IW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
