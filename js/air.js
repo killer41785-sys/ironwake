@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 const IW = root.IW, { T, clamp, GRAV, optOf } = IW, RHO = 1.22, PI = Math.PI, mix = (a, b, t) => a + (b - a) * t;
-const WING = 157, FLAP = 158, PROP = 159, ROTOR = 160, TAIL = 161, JET = 162, ASSIST = 163, K = { wing: 2, rotor: 3.4, prop: 1.9, stall: .28, jet: 55e3 }, wall = v => 1 + 5 * clamp((v - 235) / 60, 0, 1.6) ** 2; /* close to the speed of sound the air gets much harder to push through */
+const WING = 157, FLAP = 158, PROP = 159, ROTOR = 160, TAIL = 161, JET = 162, ASSIST = 163, K = { wing: 2, rotor: 4.4, prop: 2.5, stall: .28, jet: 55e3 }, wall = v => 1 + 5 * clamp((v - 235) / 60, 0, 1.6) ** 2; /* close to the speed of sound the air gets much harder to push through */
 const DIR = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]], isAir = b => b.t >= WING && b.t <= JET;
 /* what flies: strips of wing, propellers, rotors, jets. Wings side by side are one wing: the longer it is, the better it lifts */
 function findWings(blocks, mp, lines) {

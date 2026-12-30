@@ -76,7 +76,7 @@ class Net {
   leave() { const F = IW.fight; this.quiet(); if (this.W) { this.W = null; IW.toYard(); } }
   ended(t) { if (this.W) { this.W = null; IW.toYard(); } IW.modal('Co-op', `<p>${esc(t)}</p>`, [['Back to the shipyard', () => {}], ['Co-op', () => IW.coop(), 1]], () => {}); }
   badge() { const b = $('bCoop'); if (b) b.textContent = this.room ? 'Co-op: ' + this.room.code : 'Co-op'; }
-  choices() { const Y = IW.yard; return [{ n: (Y.design.name || 'Ship') + ' (in the shipyard)', d: () => (Y.live ? Y.hold.design : Y.design) }, ...IW.hangar().map(d => ({ n: d.name + ' (yours)', d: () => d })), ...[...IW.STOCK, ...IW.AIRSTOCK, ...IW.LANDSTOCK].map(n => ({ n, d: () => IW.stock(n) }))]; }
+  choices() { const Y = IW.yard; return [{ n: (Y.design.name || 'Ship') + ' (in the shipyard)', d: () => (Y.live ? Y.hold.design : Y.design) }, ...IW.hangar().map(d => ({ n: d.name + ' (yours)', d: () => d })), ...[...IW.STOCK, ...IW.AIRSTOCK, ...IW.LANDSTOCK, ...IW.FACTIONS.flatMap(IW.facAll)].map(n => ({ n, d: () => IW.stock(n) }))]; }
   sync() { if (!this.room || !this.link) return; const L = this.choices(), c = L[this.pick] || L[0]; let t = ''; try { const d = c.d(); t = IW.pack({ name: d.name, blocks: d.blocks, fc: d.fc }); } catch (e) { return; } if (t !== this.sentShip) { this.sentShip = t; this.send({ t: 'ship', d: t }); } }
   hear(m) {
     const F = IW.fight; if (m.t === 'bye') { this.said = m.m; return; }
